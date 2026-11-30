@@ -16,3 +16,6 @@ local.properties
 
 .kotlin/
 /.idea/
+
+# Videos de Master Martini: no van al repositorio (derechos y tamaño)
+app/src/main/assets/videos/

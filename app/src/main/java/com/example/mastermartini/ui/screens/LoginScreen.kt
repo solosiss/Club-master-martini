@@ -242,7 +242,7 @@ fun LoginScreen(
 
             Spacer(Modifier.height(28.dp))
             Text(
-                "Acceso rápido por rubro (cuentas de demostración)",
+                "Acceso rápido por rubro",
                 style = MaterialTheme.typography.bodyLarge,
                 color = MartiniGreenPale
             )

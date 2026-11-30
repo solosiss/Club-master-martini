@@ -1,5 +1,12 @@
 package com.example.mastermartini.ui.screens
 
+import com.example.mastermartini.util.isAllowedUrl
+import androidx.compose.material3.MaterialTheme
+import com.example.mastermartini.util.chromeMajorVersion
+import com.example.mastermartini.util.cannotPlayYoutubeEmbed
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.animation.core.animateFloatAsState
 import kotlinx.coroutines.delay
@@ -13,7 +20,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
 import com.example.mastermartini.ui.components.LessonThumbnail
 import androidx.compose.material.icons.filled.Lightbulb
-import com.example.mastermartini.ui.components.categoryIcon
+import com.example.mastermartini.ui.components.VideoPlayer
+import com.example.mastermartini.util.localVideoPath
+import com.example.mastermartini.util.videoSource
+import com.example.mastermartini.util.sampleButtonLabel
+import androidx.compose.foundation.Image
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
 import android.annotation.SuppressLint
 import android.content.Intent
 import android.webkit.WebChromeClient
@@ -102,11 +115,22 @@ fun VideoDetailScreen(
 ) {
     val context = LocalContext.current
     var playerVisible by remember { mutableStateOf(false) }
+    var readMode by remember { mutableStateOf(false) }
+    // Reproductor propio con el video incluido o el de la Release; si falla, se vuelve a YouTube
+    val assets = LocalContext.current.assets
+    var ownVideoFailed by remember(lesson.id) { mutableStateOf(false) }
+    val ownVideo = remember(lesson.id) {
+        videoSource(localVideoPath(assets.list("videos"), lesson.youtubeVideoId), lesson.youtubeVideoId)
+    }
+
+    // WebView demasiado antiguo (Android viejo, algunos emuladores): YouTube no corre ahí; se avisa en vez de mostrar negro
+    val oldWebView = remember {
+        cannotPlayYoutubeEmbed(chromeMajorVersion(android.webkit.WebSettings.getDefaultUserAgent(context)))
+    }
     // false hasta que YouTube avisa que el video está reproduciéndose: mientras, se ve la miniatura y no el negro de carga
     var playerReady by remember(lesson.id) { mutableStateOf(false) }
     var showSampleDialogForProduct by remember { mutableStateOf<Product?>(null) }
     var sampleSuccessMessage by remember { mutableStateOf<String?>(null) }
-    var showPdfInfoDialog by remember { mutableStateOf<Product?>(null) }
 
     Scaffold(
         topBar = {
@@ -157,6 +181,7 @@ fun VideoDetailScreen(
                 .background(BakeryWarmBackground)
                 .verticalScroll(rememberScrollState())
         ) {
+            if (!readMode) {
             // ================= REPRODUCTOR DE VIDEO =================
             Box(
                 modifier = Modifier
@@ -164,26 +189,84 @@ fun VideoDetailScreen(
                     .height(PlayerHeight)
                     .background(Color.Black)
             ) {
-                if (playerVisible) {
+                if (playerVisible && ownVideo != null && !ownVideoFailed) {
+                    VideoPlayer(ownVideo, onError = { ownVideoFailed = true }, Modifier.fillMaxSize())
+                } else if (playerVisible && oldWebView) {
+                    Column(
+                        modifier = Modifier.fillMaxSize().padding(24.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center
+                    ) {
+                        Text(
+                            "El navegador interno de este dispositivo es muy antiguo para reproducir el video aquí.",
+                            color = Color.White,
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                            style = MaterialTheme.typography.bodyLarge
+                        )
+                        Spacer(Modifier.height(16.dp))
+                        Button(
+                            onClick = {
+                                val ver = Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://youtu.be/${lesson.youtubeVideoId}"))
+                                try { context.startActivity(ver) } catch (e: android.content.ActivityNotFoundException) {
+                                    android.widget.Toast.makeText(context, "No hay una app para abrir el enlace.", android.widget.Toast.LENGTH_LONG).show()
+                                }
+                            },
+                            colors = ButtonDefaults.buttonColors(containerColor = MartiniGold, contentColor = MartiniGreenDark),
+                            modifier = Modifier.heightIn(min = 56.dp)
+                        ) { Text("Ver en YouTube") }
+                    }
+                } else if (playerVisible) {
                     // Reproductor embebido de YouTube (canal oficial)
                     AndroidView(
                         factory = { ctx ->
                             WebView(ctx).apply {
+                                // Sin esto el WebView se mide como "alto según contenido": html y body valen 0 px y el
+                                // reproductor de YouTube (que usa alturas en %) queda sin altura aunque esté reproduciendo
+                                layoutParams = android.view.ViewGroup.LayoutParams(
+                                    android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+                                    android.view.ViewGroup.LayoutParams.MATCH_PARENT
+                                )
                                 @SuppressLint("SetJavaScriptEnabled")
                                 settings.javaScriptEnabled = true
                                 settings.mediaPlaybackRequiresUserGesture = false
                                 settings.domStorageEnabled = true
+                                settings.allowFileAccess = false
+                                settings.allowContentAccess = false
+                                settings.javaScriptCanOpenWindowsAutomatically = false
+                                settings.setSupportMultipleWindows(false)
+                                settings.mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_NEVER_ALLOW
+                                settings.setGeolocationEnabled(false)
+                                if (android.os.Build.VERSION.SDK_INT >= 26) settings.safeBrowsingEnabled = true
                                 // Solo en depuración: errores del reproductor en Logcat (filtro "YouTubePlayer") y chrome://inspect
                                 val debuggable = (ctx.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0
                                 if (debuggable) WebView.setWebContentsDebuggingEnabled(true)
                                 webChromeClient = object : WebChromeClient() {
+                                    override fun onPermissionRequest(request: android.webkit.PermissionRequest?) { request?.deny() }
+                                    override fun onGeolocationPermissionsShowPrompt(origin: String?, callback: android.webkit.GeolocationPermissions.Callback?) { callback?.invoke(origin, false, false) }
                                     override fun onConsoleMessage(m: android.webkit.ConsoleMessage): Boolean {
                                         if (m.message() == "MM_PLAYING") playerReady = true
                                         if (debuggable) android.util.Log.d("YouTubePlayer", "${m.messageLevel()}: ${m.message()} (${m.sourceId()}:${m.lineNumber()})")
                                         return super.onConsoleMessage(m)
                                     }
                                 }
+                                var ownPageServed = false
                                 webViewClient = object : WebViewClient() {
+                                    override fun shouldInterceptRequest(view: WebView?, request: android.webkit.WebResourceRequest?): android.webkit.WebResourceResponse? {
+                                        val url = request?.url?.toString().orEmpty()
+                                        if (request?.isForMainFrame == true && !ownPageServed && url.startsWith("data:text/html")) {
+                                            ownPageServed = true
+                                            return null
+                                        }
+                                        if (isAllowedUrl(url, ctx.packageName)) return null
+                                        if (debuggable) android.util.Log.d("YouTubePlayer", "Bloqueado: $url")
+                                        return android.webkit.WebResourceResponse("text/plain", "utf-8", 403, "Bloqueado", emptyMap(), java.io.ByteArrayInputStream(ByteArray(0)))
+                                    }
+                                    override fun shouldOverrideUrlLoading(view: WebView?, request: android.webkit.WebResourceRequest?): Boolean {
+                                        val url = request?.url?.toString().orEmpty()
+                                        val allowed = isAllowedUrl(url, ctx.packageName)
+                                        if (!allowed && debuggable) android.util.Log.d("YouTubePlayer", "Navegación bloqueada: $url")
+                                        return !allowed
+                                    }
                                     override fun onReceivedError(view: WebView?, request: android.webkit.WebResourceRequest?, error: android.webkit.WebResourceError?) {
                                         if (debuggable) android.util.Log.d("YouTubePlayer", "Error de red: ${request?.url} -> ${error?.description}")
                                     }
@@ -272,6 +355,8 @@ fun VideoDetailScreen(
                 }
             }
 
+            }
+
             // ================= CONTENIDO DE LA LECCIÓN =================
             Column(modifier = Modifier.padding(16.dp)) {
                 // Título y datos técnicos
@@ -350,7 +435,34 @@ fun VideoDetailScreen(
                     }
                 }
 
+                Spacer(modifier = Modifier.height(8.dp))
+                Button(
+                        onClick = { readMode = !readMode },
+                        modifier = Modifier.align(Alignment.CenterHorizontally).fillMaxWidth(0.75f).height(32.dp),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
+                        shape = RoundedCornerShape(8.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = MartiniGreen),
+                        border = androidx.compose.foundation.BorderStroke(1.dp, MartiniGreen)
+                    ) { Text(if (readMode) "Ver video" else "Leer receta", fontSize = 12.sp, fontWeight = FontWeight.Medium) }
                 Spacer(modifier = Modifier.height(16.dp))
+
+                if (readMode) lesson.recipe.let { r ->
+                  if (r == null) {
+                    Text("La receta escrita de este video estará disponible pronto.", fontSize = 16.sp, color = TextSecondary, lineHeight = 24.sp)
+                    Spacer(Modifier.height(20.dp))
+                  } else {
+                    Text("Ingredientes", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = MartiniGreenDark)
+                    r.ingredients.forEach {
+                        Text("• $it", fontSize = 16.sp, color = TextPrimary, lineHeight = 24.sp, modifier = Modifier.padding(top = 6.dp))
+                    }
+                    Spacer(Modifier.height(20.dp))
+                    Text("Preparación", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = MartiniGreenDark)
+                    r.steps.forEachIndexed { i, step ->
+                        Text("${i + 1}. $step", fontSize = 16.sp, color = TextPrimary, lineHeight = 24.sp, modifier = Modifier.padding(top = 8.dp))
+                    }
+                    Spacer(Modifier.height(20.dp))
+                  }
+                }
 
                 // Descripción técnica
                 Card(
@@ -373,42 +485,6 @@ fun VideoDetailScreen(
                             color = TextPrimary,
                             lineHeight = 20.sp
                         )
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(16.dp))
-
-                // Tips Técnicos del Chef Asesor
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(10.dp),
-                    colors = CardDefaults.cardColors(containerColor = GoldSurface),
-                    border = androidx.compose.foundation.BorderStroke(1.dp, MartiniGoldLight)
-                ) {
-                    Column(modifier = Modifier.padding(14.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Default.Lightbulb, contentDescription = null, tint = GoldInk, modifier = Modifier.size(20.dp))
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(
-                                text = "Secretos Técnicos de Obrador",
-                                fontSize = 14.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = GoldInk
-                            )
-                        }
-                        Spacer(modifier = Modifier.height(8.dp))
-                        lesson.technicalTips.forEach { tip ->
-                            Row(modifier = Modifier.padding(vertical = 3.dp)) {
-                                Text(text = "•", color = MartiniGold, fontWeight = FontWeight.Bold)
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Text(
-                                    text = tip,
-                                    fontSize = 12.sp,
-                                    color = TextPrimary,
-                                    lineHeight = 18.sp
-                                )
-                            }
-                        }
                     }
                 }
 
@@ -441,83 +517,25 @@ fun VideoDetailScreen(
                         ) {
                             Column(modifier = Modifier.padding(14.dp)) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Icon(painterResource(categoryIcon(product.category)), contentDescription = null, tint = MartiniGreen, modifier = Modifier.size(28.dp))
+                                    Box(Modifier.size(64.dp).clip(RoundedCornerShape(8.dp)).background(androidx.compose.ui.graphics.Color.White), contentAlignment = Alignment.Center) {
+                                        product.imageRes?.let {
+                                            Image(painterResource(it), contentDescription = null, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize())
+                                        }
+                                    }
                                     Spacer(modifier = Modifier.width(12.dp))
                                     Column(modifier = Modifier.weight(1f)) {
-                                        Text(
-                                            text = product.name,
-                                            fontSize = 15.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            color = TextPrimary
-                                        )
-                                        Text(
-                                            text = "Línea: ${product.line} · SKU: ${product.sku}",
-                                            fontSize = 12.sp,
-                                            color = TextSecondary
-                                        )
-                                        Text(
-                                            text = "Formato: " + product.format,
-                                            fontSize = 12.sp,
-                                            fontWeight = FontWeight.Medium,
-                                            color = MartiniGreen
-                                        )
+                                        Text(text = product.name, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = TextPrimary)
+                                        Text(text = product.description, fontSize = 12.sp, color = TextSecondary, lineHeight = 17.sp, maxLines = 3)
                                     }
                                 }
-
-                                Spacer(modifier = Modifier.height(8.dp))
-
-                                Text(
-                                    text = product.description,
-                                    fontSize = 12.sp,
-                                    color = TextSecondary,
-                                    lineHeight = 17.sp
-                                )
-
                                 Spacer(modifier = Modifier.height(12.dp))
-
-                                // Acciones de Producto
-                                Row(
+                                Button(
+                                    onClick = { showSampleDialogForProduct = product },
                                     modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    shape = RoundedCornerShape(8.dp),
+                                    colors = ButtonDefaults.buttonColors(containerColor = MartiniGreen, contentColor = androidx.compose.ui.graphics.Color.White)
                                 ) {
-                                    // Botón Ficha Técnica PDF
-                                    OutlinedButton(
-                                        onClick = { showPdfInfoDialog = product },
-                                        modifier = Modifier.weight(1f),
-                                        shape = RoundedCornerShape(8.dp),
-                                        colors = ButtonDefaults.outlinedButtonColors(contentColor = MartiniGreen)
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Default.Description,
-                                            contentDescription = null,
-                                            modifier = Modifier.size(16.dp)
-                                        )
-                                        Spacer(modifier = Modifier.width(4.dp))
-                                        Text(text = "Ficha PDF", fontSize = 12.sp)
-                                    }
-
-                                    // Botón Solicitar Muestra Gratuita (Comercial Master Martini)
-                                    Button(
-                                        onClick = { showSampleDialogForProduct = product },
-                                        modifier = Modifier.weight(1.3f),
-                                        shape = RoundedCornerShape(8.dp),
-                                        colors = ButtonDefaults.buttonColors(
-                                            containerColor = MartiniGold,
-                                            contentColor = MartiniGreenDark
-                                        )
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Default.Send,
-                                            contentDescription = null,
-                                            modifier = Modifier.size(16.dp)
-                                        )
-                                        Spacer(modifier = Modifier.width(4.dp))
-                                        Text(
-                                            text = "Pedir Muestra",
-                                            fontSize = 12.sp,
-                                            fontWeight = FontWeight.Bold
-                                        )
-                                    }
+                                    Text(text = sampleButtonLabel(1), fontSize = 14.sp, fontWeight = FontWeight.Bold)
                                 }
                             }
                         }
@@ -549,12 +567,6 @@ fun VideoDetailScreen(
                         fontWeight = FontWeight.Bold,
                         fontSize = 14.sp,
                         color = TextPrimary
-                    )
-                    Text(
-                        text = "Formato muestra técnica: ${product.format}",
-                        fontSize = 12.sp,
-                        color = TextSecondary,
-                        modifier = Modifier.padding(bottom = 10.dp)
                     )
 
                     Surface(
@@ -607,42 +619,6 @@ fun VideoDetailScreen(
             dismissButton = {
                 TextButton(onClick = { showSampleDialogForProduct = null }) {
                     Text("Cancelar")
-                }
-            }
-        )
-    }
-
-    // Modal de Confirmación de Ficha Técnica PDF
-    showPdfInfoDialog?.let { product ->
-        AlertDialog(
-            onDismissRequest = { showPdfInfoDialog = null },
-            title = {
-                Text(text = "Ficha Técnica Master Martini", fontWeight = FontWeight.Bold)
-            },
-            text = {
-                Column {
-                    Text(text = product.name, fontWeight = FontWeight.Bold)
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Text(text = "• Certificación de Calidad: UNI EN ISO 9001 / IFS Food")
-                    Text(text = "• Origen: Planta Conselice, Ravenna, Italia / Master Martini Chile")
-                    Text(text = "• Punto de fusión controlado: 34°C - 36°C")
-                    Text(text = "• Libre de grasas hidrogenadas (según línea)")
-                    Text(text = "• Almacenamiento: Lugar fresco y seco (15°C - 20°C)")
-                    Spacer(modifier = Modifier.height(10.dp))
-                    Text(
-                        text = "El archivo PDF técnico oficial ha sido descargado en tu dispositivo para consulta en el obrador.",
-                        fontSize = 12.sp,
-                        color = SuccessGreen,
-                        fontWeight = FontWeight.Medium
-                    )
-                }
-            },
-            confirmButton = {
-                Button(
-                    onClick = { showPdfInfoDialog = null },
-                    colors = ButtonDefaults.buttonColors(containerColor = MartiniGreen)
-                ) {
-                    Text("Entendido")
                 }
             }
         )

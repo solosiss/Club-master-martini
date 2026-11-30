@@ -53,13 +53,3 @@ fun BrandHeader(
         }
     }
 }
-
-/** Ícono por categoría de insumo (mismo set Tabler que los rubros). */
-@DrawableRes
-fun categoryIcon(category: String): Int = when (category) {
-    "Chocolatería" -> R.drawable.ic_biz_chocolate
-    "Heladería" -> R.drawable.ic_biz_icecream
-    "Masas y Bollería" -> R.drawable.ic_biz_bread
-    "Cremas Vegetales", "Rellenos y Pastas" -> R.drawable.ic_biz_cake
-    else -> R.drawable.ic_biz_chefhat
-}

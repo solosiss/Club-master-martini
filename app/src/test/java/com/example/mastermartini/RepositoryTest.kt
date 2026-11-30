@@ -1,6 +1,5 @@
 package com.example.mastermartini
 
-import com.example.mastermartini.data.model.BusinessSize
 import com.example.mastermartini.data.model.BusinessType
 import com.example.mastermartini.data.model.User
 import com.example.mastermartini.data.repository.MasterMartiniRepository
@@ -14,7 +13,7 @@ class RepositoryTest {
 
     private fun newUser(email: String) = User(
         id = "usr_test", name = "Test", email = email, phone = "", businessName = "Negocio de prueba",
-        businessRut = "", address = "", businessType = BusinessType.RETAIL, businessSize = BusinessSize.ARTESANAL
+        businessRut = "", address = "", businessType = BusinessType.RETAIL, employeeCount = 3
     )
 
     @Test

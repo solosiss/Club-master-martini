@@ -46,6 +46,8 @@ private val DarkColorScheme = darkColorScheme(
     onSurface = BakerySurface
 )
 
+const val LARGE_TEXT_SCALE = 1.25f
+
 @Composable
 fun MastermartiniTheme(
     darkTheme: Boolean = false, // las pantallas usan superficies claras fijas (uso en cocina, alto contraste)
@@ -65,7 +67,7 @@ fun MastermartiniTheme(
 
     // Modo Lectura Aumentada: escala todo el texto (incluido el fijo en sp) 25%
     val density = LocalDensity.current
-    val scaled = if (largeText) Density(density.density, density.fontScale * 1.25f) else density
+    val scaled = if (largeText) Density(density.density, density.fontScale * LARGE_TEXT_SCALE) else density
     CompositionLocalProvider(LocalDensity provides scaled) {
         MaterialTheme(
             colorScheme = colorScheme,

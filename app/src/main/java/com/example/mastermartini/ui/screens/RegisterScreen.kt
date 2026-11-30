@@ -34,6 +34,7 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Group
 import androidx.compose.material.icons.filled.Phone
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -65,7 +66,6 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.example.mastermartini.data.model.BusinessSize
 import com.example.mastermartini.data.model.BusinessType
 import com.example.mastermartini.data.model.User
 import com.example.mastermartini.ui.theme.*
@@ -91,8 +91,9 @@ fun RegisterScreen(
     var businessName by remember { mutableStateOf("") }
     var businessRut by remember { mutableStateOf("") }
     var address by remember { mutableStateOf("") }
+    var validacion by remember { mutableStateOf("") }
     var selectedBusinessType by remember { mutableStateOf(BusinessType.PANADERIA_PASTELERIA) }
-    var selectedBusinessSize by remember { mutableStateOf(BusinessSize.ARTESANAL) }
+    var employees by remember { mutableStateOf("") }
     var largeTextMode by remember { mutableStateOf(false) }
 
     // Intereses técnicos
@@ -270,6 +271,16 @@ fun RegisterScreen(
                         placeholder = "Calle, Número, Comuna, Ciudad",
                         leadingIcon = Icons.Default.Business
                     )
+
+                    Spacer(modifier = Modifier.height(12.dp))
+
+                    CustomInputField(
+                        label = "Validación: escribe \"se validar\" ",
+                        value = validacion,
+                        onValueChange = { validacion = it; errorMessage = null },
+                        placeholder = "se validar",
+                        leadingIcon = Icons.Default.Business
+                    )
                 }
             }
 
@@ -341,7 +352,7 @@ fun RegisterScreen(
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            // Sección 4: Tamaño del Negocio
+            // Sección 4: Número de empleados
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(12.dp),
@@ -349,37 +360,16 @@ fun RegisterScreen(
                 elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
-                    SectionHeader(number = "4", title = "Tamaño del Negocio")
+                    SectionHeader(number = "4", title = "Número de empleados")
 
-                    BusinessSize.entries.forEach { size ->
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable(role = Role.Button) { selectedBusinessSize = size }
-                                .padding(vertical = 4.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            RadioButton(
-                                selected = selectedBusinessSize == size,
-                                onClick = { selectedBusinessSize = size },
-                                colors = RadioButtonDefaults.colors(selectedColor = MartiniGreen)
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Column {
-                                Text(
-                                    text = size.displayName,
-                                    fontSize = 14.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = TextPrimary
-                                )
-                                Text(
-                                    text = "Equipo: " + size.range,
-                                    fontSize = 12.sp,
-                                    color = TextSecondary
-                                )
-                            }
-                        }
-                    }
+                    CustomInputField(
+                        label = "Cantidad *",
+                        value = employees,
+                        onValueChange = { employees = it.filter(Char::isDigit).take(4); errorMessage = null },
+                        placeholder = "Ej: 4",
+                        leadingIcon = Icons.Default.Group,
+                        keyboardType = KeyboardType.Number
+                    )
                 }
             }
 
@@ -457,15 +447,10 @@ fun RegisterScreen(
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = "Modo Lectura Grande (Senior / Taller)",
+                            text = "Modo lectura aumentada",
                             fontSize = 14.sp,
                             fontWeight = FontWeight.Bold,
                             color = MartiniGreenDark
-                        )
-                        Text(
-                            text = "Aumenta el tamaño tipográfico para facilitar la lectura en obrador o para usuarios mayores de 50 años.",
-                            fontSize = 12.sp,
-                            color = TextSecondary
                         )
                     }
                     Switch(
@@ -493,6 +478,10 @@ fun RegisterScreen(
                         errorMessage = "Por favor indica el nombre de tu negocio o taller."
                     } else if (address.isBlank()) {
                         errorMessage = "Por favor indica tu dirección de despacho o taller."
+                    } else if ((employees.toIntOrNull() ?: 0) < 1) {
+                        errorMessage = "Indica cuántas personas trabajan en tu negocio."
+                    } else if (validacion.trim().lowercase() != "se validar") {
+                        errorMessage = "Escribe \"se validar\" para continuar."
                     } else {
                         val newUser = User(
                             id = "usr_" + UUID.randomUUID().toString().take(8),
@@ -503,7 +492,7 @@ fun RegisterScreen(
                             businessRut = if (businessRut.isBlank()) "76.999.000-1" else businessRut.trim(),
                             address = address.trim(),
                             businessType = selectedBusinessType,
-                            businessSize = selectedBusinessSize,
+                            employeeCount = employees.toInt(),
                             interests = selectedInterests.value.toList(),
                             largeTextEnabled = largeTextMode
                         )

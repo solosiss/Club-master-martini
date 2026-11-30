@@ -21,15 +21,6 @@ enum class BusinessType(val displayName: String, @DrawableRes val iconRes: Int, 
 }
 
 /**
- * Tamaño de la empresa o emprendimiento
- */
-enum class BusinessSize(val displayName: String, val range: String) {
-    ARTESANAL("Emprendimiento / Artesanal", "1 - 5 personas"),
-    MEDIANO("Taller Mediano / Local", "6 - 20 personas"),
-    INDUSTRIAL("Industrial / Gran Escala", "Más de 20 personas")
-}
-
-/**
  * Modelo de Usuario / Cliente
  */
 data class User(
@@ -41,7 +32,7 @@ data class User(
     val businessRut: String,
     val address: String,
     val businessType: BusinessType,
-    val businessSize: BusinessSize,
+    val employeeCount: Int,
     val interests: List<String> = emptyList(),
     val favoriteLessonIds: Set<String> = emptySet(),
     val completedLessonIds: Set<String> = emptySet(),
@@ -54,14 +45,13 @@ data class User(
 data class Product(
     val id: String,
     val name: String,
-    val category: String,
-    val line: String, // ej. Caravella, FiorFiore, Master Melange, Decor Up
     val description: String,
-    val format: String,
-    val sku: String,
-    val badge: String = "Línea profesional",
-    val technicalSheetUrl: String = "https://www.unigra.it/es/prodotti"
+    @DrawableRes val imageRes: Int? = null,
+    val imageUrl: String? = null
 )
+
+/** Receta para leer en vez de ver el video; la escribe el equipo a partir de cada video. */
+data class Recipe(val ingredients: List<String>, val steps: List<String>)
 
 /**
  * Lección técnica / Video de capacitación
@@ -77,8 +67,8 @@ data class Lesson(
     val youtubeVideoId: String = "",
     val difficulty: String, // Básico, Intermedio, Avanzado
     val recommendedFor: List<BusinessType>,
-    val technicalTips: List<String>,
-    val productsUsed: List<Product>
+    val productsUsed: List<Product>,
+    val recipe: Recipe? = null
 ) {
     val thumbnailUrl: String get() = "https://i.ytimg.com/vi/$youtubeVideoId/hqdefault.jpg"
 }
@@ -97,5 +87,6 @@ data class SampleRequest(
     val deliveryAddress: String,
     val requestedAt: String,
     val status: String = "En preparación", // Recibida, En preparación, Despachada
-    val notes: String = ""
+    val notes: String = "",
+    val quantity: Int = 1
 )

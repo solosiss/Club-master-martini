@@ -1,6 +1,7 @@
 package com.example.mastermartini
 
 import com.example.mastermartini.data.ProfilePhotoStore
+import com.example.mastermartini.data.loadRemoteCatalog
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.platform.LocalContext
 import com.example.mastermartini.ui.components.rememberAnimationsEnabled
@@ -74,6 +75,8 @@ fun ClubMasterMartiniApp(repository: MasterMartiniRepository) {
     // Borra fotos de perfil de usuarios que ya no existen (registrados en una sesión anterior)
     val appContext = LocalContext.current.applicationContext
     LaunchedEffect(Unit) { ProfilePhotoStore(appContext).cleanOrphans(repository.knownEmails()) }
+    var catalog by remember { mutableStateOf(repository.getAllProducts()) }
+    LaunchedEffect(Unit) { loadRemoteCatalog(appContext)?.let { catalog = it } }
     var sampleRequestsState by remember { mutableStateOf(repository.getSampleRequests()) }
 
     // Manejador del botón Atrás del sistema Android
@@ -190,9 +193,9 @@ fun ClubMasterMartiniApp(repository: MasterMartiniRepository) {
                         // Insumos Master Martini / Catálogo
                         ProductCatalogScreen(
                             user = user,
-                            products = repository.getAllProducts(),
-                            onRequestSample = { product, notes ->
-                                repository.createSampleRequest(product, notes)
+                            products = catalog,
+                            onRequestSample = { product, quantity, notes ->
+                                repository.createSampleRequest(product, notes, quantity)
                                 sampleRequestsState = repository.getSampleRequests()
                             },
                             onNavigateBack = { currentMainTab = 0 }

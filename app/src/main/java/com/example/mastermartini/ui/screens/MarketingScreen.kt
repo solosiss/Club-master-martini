@@ -84,25 +84,9 @@ fun MarketingScreen(lessons: List<Lesson>, onNavigateBack: () -> Unit) {
             contentPadding = androidx.compose.foundation.layout.PaddingValues(20.dp),
             verticalArrangement = Arrangement.spacedBy(28.dp)
         ) {
-            item { DemoNotice() }
             item { LeadsByRubro() }
             item { SamplesByStatus() }
             item { TopViewed(lessons) }
-        }
-    }
-}
-
-@Composable
-private fun DemoNotice() {
-    Surface(shape = RoundedCornerShape(12.dp), color = GoldSurface, modifier = Modifier.fillMaxWidth()) {
-        Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Default.Info, contentDescription = null, tint = GoldInk, modifier = Modifier.size(22.dp))
-            Spacer(Modifier.width(10.dp))
-            Text(
-                "Datos de demostración. Las cifras son de ejemplo y no corresponden a clientes reales.",
-                style = MaterialTheme.typography.bodyLarge,
-                color = GoldInk
-            )
         }
     }
 }

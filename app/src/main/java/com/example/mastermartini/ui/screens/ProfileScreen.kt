@@ -53,6 +53,7 @@ import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.LocationOn
+import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Phone
 import androidx.compose.material.icons.filled.ShoppingBag
 import androidx.compose.material.icons.filled.Verified
@@ -126,7 +127,7 @@ fun ProfileScreen(
             TopAppBar(
                 title = {
                     Text(
-                        text = "Perfil del Profesional",
+                        text = "Perfil Profesional",
                         fontSize = 18.sp,
                         fontWeight = FontWeight.Bold,
                         color = Color.White
@@ -225,16 +226,16 @@ fun ProfileScreen(
                             modifier = Modifier.weight(1f).fillMaxHeight()
                         ) {
                             Row(
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Icon(
                                     painterResource(user.businessType.iconRes),
                                     contentDescription = null,
                                     tint = MartiniGreen,
-                                    modifier = Modifier.size(36.dp)
+                                    modifier = Modifier.size(28.dp)
                                 )
-                                Spacer(modifier = Modifier.width(10.dp))
+                                Spacer(modifier = Modifier.width(8.dp))
                                 Text(
                                     text = user.businessType.displayName,
                                     fontSize = 16.sp,
@@ -249,16 +250,25 @@ fun ProfileScreen(
                             color = BakerySurfaceVariant,
                             modifier = Modifier.weight(1f).fillMaxHeight()
                         ) {
-                            Box(
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-                                contentAlignment = Alignment.CenterStart
+                            Row(
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Text(
-                                    text = user.businessSize.displayName,
-                                    fontSize = 16.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = TextPrimary
-                                )
+                                Icon(Icons.Default.Person, contentDescription = null, tint = MartiniGreen, modifier = Modifier.size(28.dp))
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Column {
+                                    Text(
+                                        text = "${user.employeeCount}",
+                                        fontSize = 16.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = TextPrimary
+                                    )
+                                    Text(
+                                        text = if (user.employeeCount == 1) "empleado" else "empleados",
+                                        fontSize = 14.sp,
+                                        color = TextPrimary
+                                    )
+                                }
                             }
                         }
                     }
@@ -376,7 +386,7 @@ fun ProfileScreen(
                                 ) {
                                     Column(modifier = Modifier.weight(1f)) {
                                         Text(
-                                            text = sample.productName,
+                                            text = if (sample.quantity > 1) "${sample.productName} ×${sample.quantity}" else sample.productName,
                                             fontSize = 14.sp,
                                             fontWeight = FontWeight.Bold,
                                             color = TextPrimary
@@ -422,15 +432,10 @@ fun ProfileScreen(
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = "Modo Lectura Aumentada",
+                            text = "Modo lectura aumentada",
                             fontSize = 14.sp,
                             fontWeight = FontWeight.Bold,
                             color = MartiniGreenDark
-                        )
-                        Text(
-                            text = "Diseñado para facilitar la visualización en cocinas u obradores y para profesionales mayores de 50 años.",
-                            fontSize = 12.sp,
-                            color = TextSecondary
                         )
                     }
                     Switch(

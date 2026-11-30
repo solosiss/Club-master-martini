@@ -4,8 +4,8 @@ import android.content.Context
 import android.content.Intent
 import com.example.mastermartini.data.model.Lesson
 
-/** Mensaje de la receta para WhatsApp, correo, etc. Los tips son datos de ejemplo hasta que Master Martini los valide. */
-fun buildShareText(lesson: Lesson, includeTips: Boolean = true): String = buildString {
+/** Mensaje de la receta para WhatsApp, correo, etc. */
+fun buildShareText(lesson: Lesson): String = buildString {
     appendLine(lesson.title)
     val chef = lesson.chefName.substringBefore("(").trim()
     if (chef.isNotBlank()) appendLine("Por $chef")
@@ -13,11 +13,6 @@ fun buildShareText(lesson: Lesson, includeTips: Boolean = true): String = buildS
         appendLine()
         appendLine("Insumos Master Martini:")
         lesson.productsUsed.forEach { appendLine("- ${it.name}") }
-    }
-    if (includeTips && lesson.technicalTips.isNotEmpty()) {
-        appendLine()
-        appendLine("Tips:")
-        lesson.technicalTips.forEach { appendLine("- $it") }
     }
     appendLine()
     appendLine("Mira el video: https://youtu.be/${lesson.youtubeVideoId}")

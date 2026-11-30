@@ -1,9 +1,9 @@
 package com.example.mastermartini.data.repository
 
-import com.example.mastermartini.data.model.BusinessSize
 import com.example.mastermartini.data.model.BusinessType
 import com.example.mastermartini.data.model.Lesson
 import com.example.mastermartini.data.model.Product
+import com.example.mastermartini.util.MAX_SAMPLES_PER_PRODUCT
 import com.example.mastermartini.data.model.SampleRequest
 import com.example.mastermartini.data.model.User
 import java.text.SimpleDateFormat
@@ -15,7 +15,7 @@ import java.util.UUID
  * Datos solo en memoria: nada de usuarios ni claves se guarda en el dispositivo.
  * Al cerrar la app se pierden los registros de la sesión. Singleton para sobrevivir a rotaciones.
  */
-class MasterMartiniRepository internal constructor() {
+class  MasterMartiniRepository internal constructor() {
 
     companion object {
         val shared: MasterMartiniRepository by lazy { MasterMartiniRepository() }
@@ -35,7 +35,7 @@ class MasterMartiniRepository internal constructor() {
                 businessRut = "76.452.190-K",
                 address = "Av. Providencia 1420, Santiago",
                 businessType = BusinessType.PANADERIA_PASTELERIA,
-                businessSize = BusinessSize.MEDIANO,
+                employeeCount = 8,
                 interests = listOf("Cremas Vegetales y Decoración", "Masas de Hoja y Bollería", "Chocolatería"),
                 favoriteLessonIds = setOf("les_02", "les_06"),
                 completedLessonIds = setOf("les_02"),
@@ -53,7 +53,7 @@ class MasterMartiniRepository internal constructor() {
                 businessRut = "77.892.301-2",
                 address = "Calle Italia 850, Ñuñoa",
                 businessType = BusinessType.CHOCOLATERIA,
-                businessSize = BusinessSize.ARTESANAL,
+                employeeCount = 3,
                 interests = listOf("Chocolatería y Bombonería", "Rellenos y Coberturas"),
                 favoriteLessonIds = setOf("les_01"),
                 completedLessonIds = emptySet(),
@@ -71,7 +71,7 @@ class MasterMartiniRepository internal constructor() {
                 businessRut = "78.123.456-7",
                 address = "Gran Avenida 5200, San Miguel",
                 businessType = BusinessType.PANADERIA_PASTELERIA,
-                businessSize = BusinessSize.MEDIANO,
+                employeeCount = 8,
                 interests = listOf("Masas de Hoja y Bollería", "Rellenos y Pastas"),
                 favoriteLessonIds = setOf("les_03"),
                 completedLessonIds = emptySet(),
@@ -86,8 +86,8 @@ class MasterMartiniRepository internal constructor() {
             id = "smp_01",
             userId = "usr_pasteleria_01",
             userEmail = "pasteleria@mastermartini.cl",
-            productId = "prod_decor_up",
-            productName = "Decor Up Crema Vegetal para Batir 1L",
+            productId = "prod_bravo_crem",
+            productName = "Bravo Crem",
             businessName = "Pastelería y Café La Fontana",
             contactPhone = "+56 9 8765 4321",
             deliveryAddress = "Av. Providencia 1420, Santiago",
@@ -164,7 +164,8 @@ class MasterMartiniRepository internal constructor() {
 
     fun createSampleRequest(
         product: Product,
-        notes: String = ""
+        notes: String = "",
+        quantity: Int = 1
     ): SampleRequest {
         val user = getCurrentUser()
         val dateFormat = SimpleDateFormat("dd/MM/yyyy", Locale.getDefault())
@@ -179,7 +180,8 @@ class MasterMartiniRepository internal constructor() {
             deliveryAddress = user?.address ?: "Dirección por coordinar",
             requestedAt = dateFormat.format(Date()),
             status = "En preparación",
-            notes = notes
+            notes = notes,
+            quantity = quantity.coerceIn(1, MAX_SAMPLES_PER_PRODUCT)
         )
         sampleRequestsList.add(0, request)
         return request
