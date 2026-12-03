@@ -53,28 +53,115 @@ Para comodidad del docente o evaluador, la pantalla de Login incluye botones de 
 3. **Panadería:** `panaderia@mastermartini.cl` / Clave: `123456`  
    *(Panadería San Jorge · Modo senior activado · Foco: Margarinas Máster Melange)*
 
-*Nota: el login valida de verdad: solo entran las 3 cuentas demo o un usuario registrado en la sesión actual. Con otra clave o correo muestra un error. Nada se guarda en el dispositivo (ni usuarios ni claves): al cerrar la app los registros nuevos se pierden.*
+*Nota: El login y registro se validan y persisten directamente contra el microservicio `ms-usuarios` y su base de datos MySQL en AWS.*
+---
+
+## Arquitectura del Sistema
+
+El sistema implementa una arquitectura de **microservicios con patrón Database per Service**, contenerizada con **Docker** y expuesta mediante un **API Gateway (Nginx)** con IP Elástica fija en AWS.
+
+```text
+[ App Android (Kotlin + Retrofit) ]
+                │
+                │ HTTP (Puerto 80)
+                ▼
+┌───────────────────────────────────────────────────────────┐
+│  EC2-1 (Elastic IP: 54.90.29.253)                         │
+│  ┌─────────────────┐                                      │
+│  │  Nginx Gateway  │                                      │
+│  └────┬───┬───┬────┘                                      │
+│       │   │   │                                           │
+│       ▼   │   │                                           │
+│  [ms-usuarios] ──► MySQL 8.4 (usuarios_db)                │
+└───────────┼───┼───────────────────────────────────────────┘
+            │   │
+            │   │ Red privada VPC (172.31.x.x)
+            ▼   │
+┌───────────────────────────────────────┐
+│  EC2-2 (IP privada: 172.31.29.249)    │
+│  [ms-catalogo] ──► MySQL 8.4 (catalogo_db)
+└───────────────────────────────────────┘
+                │
+                ▼
+┌───────────────────────────────────────┐
+│  EC2-3 (IP privada: 172.31.19.80)     │
+│  [ms-pedidos]  ──► MySQL 8.4 (pedidos_db)
+└───────────────────────────────────────┘
+```
+
+### Infraestructura en AWS
+
+| Instancia | IP | Servicios | Base de Datos (Docker) |
+| :--- | :--- | :--- | :--- |
+| **EC2-1** | `54.90.29.253` (Elastic IP) | Nginx (Reverse Proxy) + `ms-usuarios` | MySQL 8.4 (`usuarios_db`: `usuario`, `negocio`, `reset_codigo`) |
+| **EC2-2** | `172.31.29.249` (Privada) | `ms-catalogo` | MySQL 8.4 (`catalogo_db`) |
+| **EC2-3** | `172.31.19.80` (Privada) | `ms-pedidos` | MySQL 8.4 (`pedidos_db`) |
+
+* **Seguridad de BD:** Los contenedores MySQL exponen el puerto `3306` únicamente en `127.0.0.1` dentro de cada instancia (no accesibles desde internet).
+* **Migraciones:** Esquemas gestionados con **Flyway** (`flyway_schema_history`).
+* **Alta disponibilidad local:** Contenedores configurados con `restart: unless-stopped` para levantarse automáticamente al iniciar las instancias EC2.
 
 ---
 
-## Arquitectura Backend & Supabase
+## Endpoints Principales (API Gateway)
 
-En cumplimiento de la pauta de evaluación (*"https://supabase.com/ posible BD, otra opcion de AWS"*):
+**Base URL:** `http://54.90.29.253`
 
-- **Archivo de Configuración:** `data.repository.SupabaseConfig.kt`
-- **Endpoints de Microservicios:** Mapeados a PostgREST (`perfiles_usuarios`, `cursos_tecnicos`, `lecciones_videos`, `insumos_master_martini`, `solicitudes_muestras`).
-- **Persistencia Local:** `MasterMartiniRepository.kt` gestiona la persistencia local robusta mediante `SharedPreferences` y State Flow, asegurando que los usuarios creados, lecciones completadas, favoritos y solicitudes de muestras permanezcan guardados entre aperturas de la app.
+| Microservicio | Ruta Base | Descripción |
+| :--- | :--- | :--- |
+| **Usuarios** | `/usuarios/` | Registro de usuarios, inicio de sesión, gestión de perfil, negocio y recuperación de clave. |
+| **Catálogo** | `/catalogo/insumos` | Consulta y listado de insumos y productos disponibles en el catálogo. |
+| **Pedidos** | `/pedidos/` | Creación y seguimiento de pedidos y solicitudes de muestras. |
 
----
-
-## Compilación y Generación del APK
-
-El proyecto fue compilado y verificado con éxito:
+### Verificación rápida de servicios (`curl`)
 
 ```bash
-# Compilación del APK Debug:
-sh gradlew assembleDebug
-
-# Ubicación del archivo APK generado:
-app/build/outputs/apk/debug/app-debug.apk
+curl http://54.90.29.253/usuarios/
+curl http://54.90.29.253/catalogo/insumos
+curl http://54.90.29.253/pedidos/
 ```
+
+---
+
+## Stack Tecnológico
+
+* **Aplicación Móvil:** Kotlin, Android Studio, Gradle (Kotlin DSL).
+* **Consumo de APIs:** Retrofit, Gson, `SessionStore` para manejo de sesión y `network_security_config.xml` configurado para tráfico HTTP hacia la IP elástica de AWS.
+* **Backend:** Java, Spring Boot, Spring Data JPA, Flyway.
+* **Infraestructura:** AWS EC2 (Ubuntu), Docker, Docker Compose, Nginx, MySQL 8.4.
+* **Pruebas Unitarias:** JUnit 4 (`app/src/test/java/com/example/mastermartini/`).
+
+---
+
+## Pruebas Unitarias
+
+El proyecto incluye una suite de pruebas unitarias que validan inicio de sesión, registro, cierre de sesión, solicitud de muestras, tipos de negocio, favoritos, búsqueda por voz y foto de perfil (`DiezPruebasUnitariasTest.kt`, entre otras).
+
+Para ejecutarlas desde la terminal:
+
+```bash
+./gradlew test
+```
+
+---
+
+## Compilación y Generación de APK Firmado (Release)
+
+1. Clonar el repositorio:
+   ```bash
+git clone https://github.com/solosiss/Club-master-martini.git
+   ```
+2. Abrir el proyecto en **Android Studio** y sincronizar Gradle.
+3. Verificar que las instancias EC2 en AWS estén iniciadas.
+4. Para generar el APK firmado en modo `release`:
+    * Ir a **Build → Generate Signed App Bundle / APK → APK**.
+    * Seleccionar el archivo Keystore (`.jks`), variante **`release`** y compilar.
+    * El artefacto generado queda en `app/release/app-release.apk`.
+
+---
+
+## Repositorios y Entrega
+
+* **Repositorio Aplicación Android:** https://github.com/solosiss/Club-master-martini
+* **Repositorio Backend (Microservicios):** https://github.com/solosiss/mastermartini-backend.git
+* **Integrantes:** Pedro Tomé, Alejandro Izquierdo y Tomas Salas
