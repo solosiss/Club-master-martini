@@ -17,6 +17,11 @@ enum class BusinessType(val displayName: String, @DrawableRes val iconRes: Int, 
         fun fromDisplayName(name: String): BusinessType {
             return entries.firstOrNull { it.displayName.equals(name, ignoreCase = true) } ?: PANADERIA_PASTELERIA
         }
+
+        fun fromBackend(value: String): BusinessType {
+            val clean = value.trim().uppercase()
+            return entries.firstOrNull { it.name == clean } ?: fromDisplayName(value)
+        }
     }
 }
 
@@ -36,7 +41,10 @@ data class User(
     val interests: List<String> = emptyList(),
     val favoriteLessonIds: Set<String> = emptySet(),
     val completedLessonIds: Set<String> = emptySet(),
-    val largeTextEnabled: Boolean = false
+    val largeTextEnabled: Boolean = false,
+    val role: String = "ADMIN",
+    val businessId: Long? = null,
+    val verified: Boolean = true
 )
 
 /**
@@ -47,7 +55,8 @@ data class Product(
     val name: String,
     val description: String,
     @DrawableRes val imageRes: Int? = null,
-    val imageUrl: String? = null
+    val imageUrl: String? = null,
+    val backendId: Long? = null
 )
 
 /** Receta para leer en vez de ver el video; la escribe el equipo a partir de cada video. */
@@ -68,8 +77,10 @@ data class Lesson(
     val difficulty: String, // Básico, Intermedio, Avanzado
     val recommendedFor: List<BusinessType>,
     val productsUsed: List<Product>,
-    val recipe: Recipe? = null
-) {
+    val recipe: Recipe? = null,
+    val backendId: Long? = null,
+    val hasRecipe: Boolean = recipe != null
+)   {
     val thumbnailUrl: String get() = "https://i.ytimg.com/vi/$youtubeVideoId/hqdefault.jpg"
 }
 
