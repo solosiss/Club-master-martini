@@ -28,7 +28,9 @@ import com.example.mastermartini.data.model.User
 import com.example.mastermartini.data.repository.BackendRepository
 import com.example.mastermartini.ui.components.rememberAnimationsEnabled
 import com.example.mastermartini.ui.screens.HomeScreen
+import com.example.mastermartini.ui.screens.AdminScreen
 import com.example.mastermartini.ui.screens.LoginScreen
+import com.example.mastermartini.ui.screens.NuevaLeccionScreen
 import com.example.mastermartini.ui.screens.MarketingScreen
 import com.example.mastermartini.ui.screens.ProductCatalogScreen
 import com.example.mastermartini.ui.screens.ProfileScreen
@@ -47,6 +49,8 @@ sealed class AppScreen {
     data class VideoDetail(val lesson: Lesson) : AppScreen()
     object Profile : AppScreen()
     object Marketing : AppScreen()
+    object Admin : AppScreen()
+    object NewLesson : AppScreen()
 }
 
 class MainActivity : ComponentActivity() {
@@ -71,6 +75,7 @@ fun ClubMasterMartiniApp(backend: BackendRepository) {
     var currentScreen by remember { mutableStateOf<AppScreen>(AppScreen.Splash) }
     var currentMainTab by remember { mutableIntStateOf(0) }
     var loginError by remember { mutableStateOf<String?>(null) }
+    var adminLogin by remember { mutableStateOf(false) }
 
     var lessons by remember { mutableStateOf<List<Lesson>>(emptyList()) }
     var catalog by remember { mutableStateOf<List<Product>>(emptyList()) }
@@ -82,7 +87,8 @@ fun ClubMasterMartiniApp(backend: BackendRepository) {
     suspend fun loadAppData(user: User) {
         backend.loadProducts().onSuccess { catalog = it }
         backend.loadLessons().onSuccess { lessons = it }
-        backend.loadSampleRequests(user).onSuccess { sampleRequestsState = it }
+        // El administrador ve los pedidos en su propio panel, no en el perfil de un negocio
+        if (user.role != "ADMIN") backend.loadSampleRequests(user).onSuccess { sampleRequestsState = it }
     }
 
     // Al abrir la app: si hay token guardado, renueva la sesión y carga datos del backend
@@ -99,7 +105,11 @@ fun ClubMasterMartiniApp(backend: BackendRepository) {
     // Sale del Splash solo cuando terminó la animación Y se revisó la sesión
     LaunchedEffect(splashDone, sessionChecked) {
         if (splashDone && sessionChecked && currentScreen is AppScreen.Splash) {
-            currentScreen = if (currentUser != null) AppScreen.Main else AppScreen.Login
+            currentScreen = when {
+                currentUser?.role == "ADMIN" -> AppScreen.Admin
+                currentUser != null -> AppScreen.Main
+                else -> AppScreen.Login
+            }
         }
     }
 
@@ -138,6 +148,7 @@ fun ClubMasterMartiniApp(backend: BackendRepository) {
             is AppScreen.Profile -> currentScreen = AppScreen.Main
             is AppScreen.Marketing -> currentScreen = AppScreen.Profile
             is AppScreen.Register -> currentScreen = AppScreen.Login
+            is AppScreen.NewLesson -> currentScreen = AppScreen.Admin
             else -> {}
         }
     }
@@ -163,12 +174,12 @@ fun ClubMasterMartiniApp(backend: BackendRepository) {
                             onLoginSuccess = { email, pass ->
                                 scope.launch {
                                     loginError = null
-                                    val result = backend.login(email, pass, acceso = "NEGOCIO")
+                                    val result = if (adminLogin) backend.adminLogin(email, pass) else backend.login(email, pass, acceso = "NEGOCIO")
                                     if (result.isSuccess) {
                                         val user = result.getOrNull()!!
                                         currentUser = user
                                         loadAppData(user)
-                                        currentScreen = AppScreen.Main
+                                        currentScreen = if (user.role == "ADMIN") AppScreen.Admin else AppScreen.Main
                                     } else {
                                         loginError = result.exceptionOrNull()?.message ?: "Error al iniciar sesión"
                                     }
@@ -178,7 +189,9 @@ fun ClubMasterMartiniApp(backend: BackendRepository) {
                                 loginError = null
                                 currentScreen = AppScreen.Register
                             },
-                            errorMessage = loginError
+                            errorMessage = loginError,
+                            adminMode = adminLogin,
+                            onToggleAdminMode = { adminLogin = !adminLogin; loginError = null }
                         )
                     }
 
@@ -360,6 +373,35 @@ fun ClubMasterMartiniApp(backend: BackendRepository) {
                                 onNavigateBack = { currentScreen = AppScreen.Main }
                             )
                         }
+                    }
+
+                    is AppScreen.Admin -> {
+                        AdminScreen(
+                            backend = backend,
+                            lessons = lessons,
+                            onNewLesson = { currentScreen = AppScreen.NewLesson },
+                            onLogout = {
+                                backend.logout()
+                                currentUser = null
+                                lessons = emptyList()
+                                catalog = emptyList()
+                                adminLogin = false
+                                currentScreen = AppScreen.Login
+                            }
+                        )
+                    }
+
+                    is AppScreen.NewLesson -> {
+                        NuevaLeccionScreen(
+                            backend = backend,
+                            products = catalog,
+                            categoriasExistentes = lessons.map { it.category }.distinct(),
+                            onBack = { currentScreen = AppScreen.Admin },
+                            onPublished = {
+                                scope.launch { backend.loadLessons().onSuccess { lessons = it } }
+                                currentScreen = AppScreen.Admin
+                            }
+                        )
                     }
 
                     is AppScreen.Marketing -> {

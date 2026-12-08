@@ -1,0 +1,187 @@
+package com.example.mastermartini.ui.screens
+
+import android.widget.Toast
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Logout
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.PlayCircle
+import androidx.compose.material.icons.filled.Inventory2
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.example.mastermartini.data.model.Lesson
+import com.example.mastermartini.data.repository.AdminOrder
+import com.example.mastermartini.data.repository.BackendRepository
+import com.example.mastermartini.data.repository.OrderAction
+import com.example.mastermartini.ui.theme.BakeryWarmBackground
+import com.example.mastermartini.ui.theme.BakerySurface
+import com.example.mastermartini.ui.theme.MartiniGold
+import com.example.mastermartini.ui.theme.MartiniGreen
+import com.example.mastermartini.ui.theme.MartiniGreenDark
+import com.example.mastermartini.ui.theme.TextPrimary
+import com.example.mastermartini.ui.theme.TextSecondary
+import kotlinx.coroutines.launch
+
+/** Panel de Master Martini: todos los pedidos (con sus estados) y las lecciones (con «Nueva lección»). */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun AdminScreen(
+    backend: BackendRepository,
+    lessons: List<Lesson>,
+    onNewLesson: () -> Unit,
+    onLogout: () -> Unit
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var tab by remember { mutableIntStateOf(0) }
+    var orders by remember { mutableStateOf<List<AdminOrder>>(emptyList()) }
+    var loading by remember { mutableStateOf(true) }
+    var error by remember { mutableStateOf<String?>(null) }
+
+    suspend fun reload() {
+        loading = true
+        backend.loadAllOrders().onSuccess { orders = it; error = null }.onFailure { error = it.message }
+        loading = false
+    }
+    LaunchedEffect(Unit) { reload() }
+
+    fun act(id: Long, action: OrderAction) {
+        scope.launch {
+            backend.changeOrder(id, action).onFailure {
+                Toast.makeText(context, it.message ?: "No se pudo cambiar el pedido", Toast.LENGTH_LONG).show()
+            }
+            reload()
+        }
+    }
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text("Master Martini · Administración", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = Color.White) },
+                actions = {
+                    if (tab == 0) IconButton(onClick = { scope.launch { reload() } }) {
+                        Icon(Icons.Default.Refresh, contentDescription = "Actualizar pedidos", tint = Color.White)
+                    }
+                    IconButton(onClick = onLogout) {
+                        Icon(Icons.AutoMirrored.Filled.Logout, contentDescription = "Cerrar sesión", tint = Color.White)
+                    }
+                },
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = MartiniGreen)
+            )
+        },
+        bottomBar = {
+            NavigationBar {
+                NavigationBarItem(selected = tab == 0, onClick = { tab = 0 }, icon = { Icon(Icons.Default.Inventory2, null) }, label = { Text("Pedidos") })
+                NavigationBarItem(selected = tab == 1, onClick = { tab = 1 }, icon = { Icon(Icons.Default.PlayCircle, null) }, label = { Text("Lecciones") })
+            }
+        }
+    ) { padding ->
+        Column(Modifier.fillMaxSize().padding(padding).background(BakeryWarmBackground)) {
+            if (tab == 0) {
+                if (error != null) Text(error!!, color = Color(0xFFB3261E), modifier = Modifier.padding(16.dp))
+                else if (!loading && orders.isEmpty()) Text("Todavía no hay pedidos.", color = TextSecondary, modifier = Modifier.padding(16.dp))
+                LazyColumn(contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    items(orders, key = { it.pedido.id }) { OrderCard(it, ::act) }
+                }
+            } else {
+                Button(
+                    onClick = onNewLesson,
+                    colors = ButtonDefaults.buttonColors(containerColor = MartiniGold, contentColor = MartiniGreenDark),
+                    modifier = Modifier.fillMaxWidth().padding(16.dp).height(56.dp)
+                ) {
+                    Icon(Icons.Default.Add, contentDescription = null)
+                    Text("  Nueva lección", fontWeight = FontWeight.ExtraBold)
+                }
+                LazyColumn(contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(lessons, key = { it.id }) { l ->
+                        Card(colors = CardDefaults.cardColors(containerColor = BakerySurface), modifier = Modifier.fillMaxWidth()) {
+                            Column(Modifier.padding(12.dp)) {
+                                Text(l.title, fontWeight = FontWeight.Bold, color = TextPrimary)
+                                Text(
+                                    (if (l.hasVideo) "Con video ${l.durationFormatted}".trim() else "Sin video") + " · " + (if (l.hasRecipe) "con receta" else "sin receta"),
+                                    fontSize = 12.sp, color = TextSecondary
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+private fun estadoLegible(estado: String) = when (estado) {
+    "PENDIENTE" -> "Pendiente"
+    "APROBADO" -> "Aprobado"
+    "RECHAZADO" -> "Rechazado"
+    "DESPACHADO" -> "Despachado"
+    "CANCELADO" -> "Cancelado"
+    else -> estado
+}
+
+@Composable
+private fun OrderCard(order: AdminOrder, act: (Long, OrderAction) -> Unit) {
+    val p = order.pedido
+    Card(colors = CardDefaults.cardColors(containerColor = BakerySurface), shape = RoundedCornerShape(10.dp), modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(14.dp)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text("Pedido #${p.id} · ${order.negocio}", fontWeight = FontWeight.Bold, color = MartiniGreenDark, modifier = Modifier.weight(1f))
+                Text(estadoLegible(p.estado), fontWeight = FontWeight.Bold, color = MartiniGreen)
+            }
+            Text(p.creadoEn.take(10) + " · " + p.direccionEnvio, fontSize = 12.sp, color = TextSecondary)
+            Spacer(Modifier.height(6.dp))
+            p.items.forEach { Text("• ${it.insumoNombre} × ${it.cantidad}", color = TextPrimary, fontSize = 14.sp) }
+            if (p.notas.isNotBlank()) Text("Notas: ${p.notas}", fontSize = 12.sp, color = TextSecondary, modifier = Modifier.padding(top = 4.dp))
+            when (p.estado) {
+                "PENDIENTE" -> Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(onClick = { act(p.id, OrderAction.APROBAR) }, colors = ButtonDefaults.buttonColors(containerColor = MartiniGreen)) { Text("Aprobar") }
+                    OutlinedButton(onClick = { act(p.id, OrderAction.RECHAZAR) }) { Text("Rechazar") }
+                }
+                "APROBADO" -> Button(
+                    onClick = { act(p.id, OrderAction.DESPACHAR) },
+                    colors = ButtonDefaults.buttonColors(containerColor = MartiniGold, contentColor = MartiniGreenDark),
+                    modifier = Modifier.padding(top = 10.dp)
+                ) { Text("Despachar") }
+            }
+        }
+    }
+}

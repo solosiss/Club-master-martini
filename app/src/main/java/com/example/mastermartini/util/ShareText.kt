@@ -15,8 +15,6 @@ fun buildShareText(lesson: Lesson): String = buildString {
         lesson.productsUsed.forEach { appendLine("- ${it.name}") }
     }
     appendLine()
-    appendLine("Mira el video: https://youtu.be/${lesson.youtubeVideoId}")
-    appendLine()
     append("Club Master Martini")
 }
 

@@ -1,37 +1,18 @@
 package com.example.mastermartini.ui.screens
 
-import com.example.mastermartini.util.isAllowedUrl
 import androidx.compose.material3.MaterialTheme
-import com.example.mastermartini.util.chromeMajorVersion
-import com.example.mastermartini.util.cannotPlayYoutubeEmbed
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.material.icons.automirrored.filled.OpenInNew
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.animation.core.animateFloatAsState
-import kotlinx.coroutines.delay
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.animation.core.tween
 import com.example.mastermartini.util.shareLesson
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
 import com.example.mastermartini.ui.components.LessonThumbnail
-import androidx.compose.material.icons.filled.Lightbulb
 import com.example.mastermartini.ui.components.VideoPlayer
-import com.example.mastermartini.util.localVideoPath
-import com.example.mastermartini.util.videoSource
 import com.example.mastermartini.util.sampleButtonLabel
 import androidx.compose.foundation.Image
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
-import android.annotation.SuppressLint
-import android.content.Intent
-import android.webkit.WebChromeClient
-import android.webkit.WebView
-import android.webkit.WebViewClient
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -85,7 +66,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.viewinterop.AndroidView
 import com.example.mastermartini.data.model.Lesson
 import com.example.mastermartini.data.model.Product
 import com.example.mastermartini.data.model.User
@@ -98,7 +78,7 @@ import com.example.mastermartini.ui.theme.MartiniGold
 import com.example.mastermartini.ui.theme.TextPrimary
 import com.example.mastermartini.ui.theme.TextSecondary
 
-/** Alto del reproductor; también se escribe en el HTML del WebView (en px). */
+/** Alto del reproductor; . */
 private val PlayerHeight = 230.dp
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -116,19 +96,7 @@ fun VideoDetailScreen(
     val context = LocalContext.current
     var playerVisible by remember { mutableStateOf(false) }
     var readMode by remember { mutableStateOf(false) }
-    // Reproductor propio con el video incluido o el de la Release; si falla, se vuelve a YouTube
-    val assets = LocalContext.current.assets
-    var ownVideoFailed by remember(lesson.id) { mutableStateOf(false) }
-    val ownVideo = remember(lesson.id) {
-        videoSource(localVideoPath(assets.list("videos"), lesson.youtubeVideoId), lesson.youtubeVideoId)
-    }
-
-    // WebView demasiado antiguo (Android viejo, algunos emuladores): YouTube no corre ahí; se avisa en vez de mostrar negro
-    val oldWebView = remember {
-        cannotPlayYoutubeEmbed(chromeMajorVersion(android.webkit.WebSettings.getDefaultUserAgent(context)))
-    }
-    // false hasta que YouTube avisa que el video está reproduciéndose: mientras, se ve la miniatura y no el negro de carga
-    var playerReady by remember(lesson.id) { mutableStateOf(false) }
+    var videoFailed by remember(lesson.id) { mutableStateOf(false) }
     var showSampleDialogForProduct by remember { mutableStateOf<Product?>(null) }
     var sampleSuccessMessage by remember { mutableStateOf<String?>(null) }
 
@@ -189,168 +157,40 @@ fun VideoDetailScreen(
                     .height(PlayerHeight)
                     .background(Color.Black)
             ) {
-                if (playerVisible && ownVideo != null && !ownVideoFailed) {
-                    VideoPlayer(ownVideo, onError = { ownVideoFailed = true }, Modifier.fillMaxSize())
-                } else if (playerVisible && oldWebView) {
-                    Column(
-                        modifier = Modifier.fillMaxSize().padding(24.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.Center
-                    ) {
-                        Text(
-                            "El navegador interno de este dispositivo es muy antiguo para reproducir el video aquí.",
-                            color = Color.White,
-                            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                            style = MaterialTheme.typography.bodyLarge
-                        )
-                        Spacer(Modifier.height(16.dp))
-                        Button(
-                            onClick = {
-                                val ver = Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://youtu.be/${lesson.youtubeVideoId}"))
-                                try { context.startActivity(ver) } catch (e: android.content.ActivityNotFoundException) {
-                                    android.widget.Toast.makeText(context, "No hay una app para abrir el enlace.", android.widget.Toast.LENGTH_LONG).show()
-                                }
-                            },
-                            colors = ButtonDefaults.buttonColors(containerColor = MartiniGold, contentColor = MartiniGreenDark),
-                            modifier = Modifier.heightIn(min = 56.dp)
-                        ) { Text("Ver en YouTube") }
-                    }
-                } else if (playerVisible) {
-                    // Reproductor embebido de YouTube (canal oficial)
-                    AndroidView(
-                        factory = { ctx ->
-                            WebView(ctx).apply {
-                                // Sin esto el WebView se mide como "alto según contenido": html y body valen 0 px y el
-                                // reproductor de YouTube (que usa alturas en %) queda sin altura aunque esté reproduciendo
-                                layoutParams = android.view.ViewGroup.LayoutParams(
-                                    android.view.ViewGroup.LayoutParams.MATCH_PARENT,
-                                    android.view.ViewGroup.LayoutParams.MATCH_PARENT
-                                )
-                                @SuppressLint("SetJavaScriptEnabled")
-                                settings.javaScriptEnabled = true
-                                settings.mediaPlaybackRequiresUserGesture = false
-                                settings.domStorageEnabled = true
-                                settings.allowFileAccess = false
-                                settings.allowContentAccess = false
-                                settings.javaScriptCanOpenWindowsAutomatically = false
-                                settings.setSupportMultipleWindows(false)
-                                settings.mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_NEVER_ALLOW
-                                settings.setGeolocationEnabled(false)
-                                if (android.os.Build.VERSION.SDK_INT >= 26) settings.safeBrowsingEnabled = true
-                                // Solo en depuración: errores del reproductor en Logcat (filtro "YouTubePlayer") y chrome://inspect
-                                val debuggable = (ctx.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0
-                                if (debuggable) WebView.setWebContentsDebuggingEnabled(true)
-                                webChromeClient = object : WebChromeClient() {
-                                    override fun onPermissionRequest(request: android.webkit.PermissionRequest?) { request?.deny() }
-                                    override fun onGeolocationPermissionsShowPrompt(origin: String?, callback: android.webkit.GeolocationPermissions.Callback?) { callback?.invoke(origin, false, false) }
-                                    override fun onConsoleMessage(m: android.webkit.ConsoleMessage): Boolean {
-                                        if (m.message() == "MM_PLAYING") playerReady = true
-                                        if (debuggable) android.util.Log.d("YouTubePlayer", "${m.messageLevel()}: ${m.message()} (${m.sourceId()}:${m.lineNumber()})")
-                                        return super.onConsoleMessage(m)
-                                    }
-                                }
-                                var ownPageServed = false
-                                webViewClient = object : WebViewClient() {
-                                    override fun shouldInterceptRequest(view: WebView?, request: android.webkit.WebResourceRequest?): android.webkit.WebResourceResponse? {
-                                        val url = request?.url?.toString().orEmpty()
-                                        if (request?.isForMainFrame == true && !ownPageServed && url.startsWith("data:text/html")) {
-                                            ownPageServed = true
-                                            return null
-                                        }
-                                        if (isAllowedUrl(url, ctx.packageName)) return null
-                                        if (debuggable) android.util.Log.d("YouTubePlayer", "Bloqueado: $url")
-                                        return android.webkit.WebResourceResponse("text/plain", "utf-8", 403, "Bloqueado", emptyMap(), java.io.ByteArrayInputStream(ByteArray(0)))
-                                    }
-                                    override fun shouldOverrideUrlLoading(view: WebView?, request: android.webkit.WebResourceRequest?): Boolean {
-                                        val url = request?.url?.toString().orEmpty()
-                                        val allowed = isAllowedUrl(url, ctx.packageName)
-                                        if (!allowed && debuggable) android.util.Log.d("YouTubePlayer", "Navegación bloqueada: $url")
-                                        return !allowed
-                                    }
-                                    override fun onReceivedError(view: WebView?, request: android.webkit.WebResourceRequest?, error: android.webkit.WebResourceError?) {
-                                        if (debuggable) android.util.Log.d("YouTubePlayer", "Error de red: ${request?.url} -> ${error?.description}")
-                                    }
-                                    override fun onReceivedHttpError(view: WebView?, request: android.webkit.WebResourceRequest?, errorResponse: android.webkit.WebResourceResponse?) {
-                                        if (debuggable) android.util.Log.d("YouTubePlayer", "HTTP ${errorResponse?.statusCode}: ${request?.url}")
-                                    }
-                                }
-                                // YouTube rechaza (error 152-4) a quien se hace pasar por youtube.com y exige un
-                                // origen propio (error 153 si falta): se usa el nombre del paquete de la app
-                                val origin = "https://" + ctx.packageName
-                                // El alto va en px: en este WebView height:100% y 100vh se resuelven a 0, y el iframe de YouTube
-                                // quedaba de 0 px de alto (el video sonaba pero no se veía)
-                                val h = PlayerHeight.value.toInt()
-                                val htmlData = """
-                                    <!DOCTYPE html>
-                                    <html>
-                                    <head>
-                                        <meta name="viewport" content="width=device-width, initial-scale=1">
-                                        <style>
-                                            html, body { margin: 0; padding: 0; width: 100%; height: ${h}px; background: #000; overflow: hidden; }
-                                            iframe { position: absolute; top: 0; left: 0; width: 100%; height: ${h}px; border: 0; }
-                                        </style>
-                                    </head>
-                                    <body>
-                                        <iframe
-                                            src="https://www.youtube-nocookie.com/embed/${lesson.youtubeVideoId}?autoplay=1&controls=1&playsinline=1&rel=0&enablejsapi=1&origin=$origin"
-                                            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                                            allowfullscreen>
-                                        </iframe>
-                                        <script>
-                                            // Pide a YouTube los cambios de estado y avisa al app por consola cuando empieza a reproducir
-                                            var f = document.querySelector('iframe');
-                                            window.addEventListener('message', function (e) {
-                                                if (String(e.origin).indexOf('youtube') < 0) return;
-                                                try {
-                                                    var d = typeof e.data === 'string' ? JSON.parse(e.data) : e.data;
-                                                    var st = d.event === 'onStateChange' ? d.info : (d.info && d.info.playerState);
-                                                    if (st === 1) console.log('MM_PLAYING');
-                                                } catch (x) {}
-                                            });
-                                            f.addEventListener('load', function () {
-                                                f.contentWindow.postMessage(JSON.stringify({ event: 'listening', id: 1, channel: 'widget' }), '*');
-                                            });
-                                        </script>
-                                    </body>
-                                    </html>
-                                """.trimIndent()
-                                loadDataWithBaseURL("$origin/", htmlData, "text/html", "utf-8", null)
-                            }
-                        },
-                        modifier = Modifier.fillMaxSize()
-                    )
-                    // Hasta que empiece el video: la miniatura con un indicador de carga, sin parpadeo negro
-                    val coverAlpha by animateFloatAsState(if (playerReady) 0f else 1f, tween(300), label = "portada")
-                    if (coverAlpha > 0f) {
-                        Box(
-                            Modifier.matchParentSize().graphicsLayer { alpha = coverAlpha },
-                            contentAlignment = Alignment.Center
+                val id = lesson.backendId
+                when {
+                    playerVisible && id != null && !videoFailed ->
+                        VideoPlayer(id, onError = { videoFailed = true }, Modifier.fillMaxSize())
+                    lesson.hasVideo && !videoFailed -> {
+                        // La miniatura con botón grande; el video carga solo al tocar (ahorra datos)
+                        LessonThumbnail(lesson, Modifier.fillMaxSize())
+                        Surface(
+                            shape = CircleShape,
+                            color = MartiniGold,
+                            modifier = Modifier
+                                .align(Alignment.Center)
+                                .size(72.dp)
+                                .clickable(role = Role.Button) { playerVisible = true }
                         ) {
-                            LessonThumbnail(lesson, Modifier.fillMaxSize())
-                            CircularProgressIndicator(color = MartiniGold, modifier = Modifier.size(48.dp))
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = Icons.Default.PlayArrow,
+                                    contentDescription = "Reproducir video",
+                                    tint = MartiniGreenDark,
+                                    modifier = Modifier.size(44.dp)
+                                )
+                            }
                         }
                     }
-                    // Si YouTube no avisa (sin red o sin respuesta), la capa no se queda para siempre
-                    LaunchedEffect(lesson.id) { delay(6000); playerReady = true }
-                } else {
-                    // Miniatura oficial con botón grande; el video carga solo al tocar (ahorra datos)
-                    LessonThumbnail(lesson, Modifier.fillMaxSize())
-                    Surface(
-                        shape = CircleShape,
-                        color = MartiniGold,
-                        modifier = Modifier
-                            .align(Alignment.Center)
-                            .size(72.dp)
-                            .clickable(role = Role.Button) { playerVisible = true }
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(
-                                imageVector = Icons.Default.PlayArrow,
-                                contentDescription = "Reproducir video",
-                                tint = MartiniGreenDark,
-                                modifier = Modifier.size(44.dp)
-                            )
-                        }
+                    else -> {
+                        LessonThumbnail(lesson, Modifier.fillMaxSize())
+                        Text(
+                            if (videoFailed) "No se pudo reproducir el video. Revisa tu conexión." else "Aún no hay video de esta lección.",
+                            color = Color.White,
+                            fontWeight = FontWeight.Bold,
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                            modifier = Modifier.align(Alignment.Center).padding(24.dp)
+                        )
                     }
                 }
             }

@@ -1,6 +1,14 @@
 package com.example.mastermartini.data.repository
 
 import android.content.Context
+import android.net.Uri
+import com.example.mastermartini.data.remote.LeccionRequest
+import com.example.mastermartini.data.remote.RecetaDto
+import com.example.mastermartini.data.remote.UriRequestBody
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.MultipartBody
+import okhttp3.RequestBody.Companion.toRequestBody
+import retrofit2.HttpException
 import com.example.mastermartini.data.model.BusinessType
 import com.example.mastermartini.data.model.Lesson
 import com.example.mastermartini.data.model.Product
@@ -20,11 +28,28 @@ import com.example.mastermartini.data.remote.ProgresoDto
 import com.example.mastermartini.data.remote.ProgresoRequest
 import com.example.mastermartini.data.remote.RegistroNegocioRequest
 import com.example.mastermartini.data.remote.SessionStore
+import com.example.mastermartini.data.remote.VideoAccess
+import com.example.mastermartini.data.remote.VideoDto
+
+enum class OrderAction { APROBAR, RECHAZAR, DESPACHAR }
+
+data class AdminOrder(val pedido: PedidoDto, val negocio: String)
+
+/** 287 s → "4:47"; 3725 s → "1:02:05"; 0 → "". */
+fun formatDuration(seconds: Int): String = when {
+    seconds <= 0 -> ""
+    seconds >= 3600 -> "%d:%02d:%02d".format(seconds / 3600, seconds % 3600 / 60, seconds % 60)
+    else -> "%d:%02d".format(seconds / 60, seconds % 60)
+}
 
 class BackendRepository(context: Context) {
     private val appContext = context.applicationContext
     val session = SessionStore(appContext)
     val api = ApiClient(session)
+
+    init {
+        VideoAccess.token = { session.token }
+    }
 
     fun hasSavedToken(): Boolean = !session.token.isNullOrBlank()
 
@@ -72,7 +97,7 @@ class BackendRepository(context: Context) {
     }
 
     suspend fun updateProfile(user: User, previous: User): Result<User> {
-        val esAdmin = user.role == "ADMIN"
+        val esAdmin = user.businessId != null
         val req = ActualizarPerfilRequest(
             nombre = user.name.takeIf { it != previous.name },
             lecturaAumentada = user.largeTextEnabled.takeIf { it != previous.largeTextEnabled },
@@ -89,17 +114,24 @@ class BackendRepository(context: Context) {
     suspend fun loadProducts(): Result<List<Product>> =
         api.call { api.catalogo.listarInsumos().map { it.toProduct() } }
 
-    suspend fun loadLessons(): Result<List<Lesson>> =
-        api.call { api.catalogo.listarLecciones().map { it.toLesson() } }
+    // Si la lista de videos falla, las lecciones se ven igual (sin video) en vez de no cargar nada.
+    private suspend fun loadVideos(): Map<Long, VideoDto> =
+        api.call { api.videos.listarVideos() }.getOrDefault(emptyList()).associateBy { it.leccionId }
 
-    suspend fun loadLessonDetail(lessonId: Long): Result<Lesson> =
-        api.call { api.catalogo.obtenerLeccion(lessonId).toLesson() }
+    suspend fun loadLessons(): Result<List<Lesson>> {
+        val videos = loadVideos()
+        return api.call { api.catalogo.listarLecciones().map { it.toLesson(videos[it.id]) } }
+    }
+
+    suspend fun loadLessonDetail(lessonId: Long): Result<Lesson> {
+        val video = loadVideos()[lessonId]
+        return api.call { api.catalogo.obtenerLeccion(lessonId).toLesson(video) }
+    }
 
     suspend fun updateProgress(lessonId: Long, guardada: Boolean? = null, completada: Boolean? = null): Result<ProgresoDto> =
         api.call { api.catalogo.actualizarProgreso(lessonId, ProgresoRequest(guardada, completada)) }
 
     suspend fun loadSampleRequests(user: User): Result<List<SampleRequest>> {
-        if (user.role == "EMPLEADO") return Result.success(emptyList())
         return api.call { api.pedidos.listarPedidos().flatMap { it.toSampleRequests(user) } }
     }
 
@@ -110,6 +142,58 @@ class BackendRepository(context: Context) {
             direccionEnvio = address.trim()
         )
         return api.call { api.pedidos.crearPedido(req) }
+    }
+
+    // ---- Administrador (Master Martini) ----
+
+    suspend fun adminLogin(email: String, password: String): Result<User> {
+        val user = login(email, password, acceso = "MASTER_MARTINI").getOrElse { return Result.failure(it) }
+        if (user.role != "ADMIN") {
+            session.clear()
+            return Result.failure(Exception("Esta cuenta no es de Master Martini."))
+        }
+        return Result.success(user)
+    }
+
+    suspend fun loadAllOrders(): Result<List<AdminOrder>> {
+        val nombres = api.call { api.usuarios.listarNegocios() }.getOrDefault(emptyList()).associate { it.id to it.nombre }
+        return api.call { api.pedidos.listarPedidos().map { AdminOrder(it, nombres[it.negocioId] ?: "Negocio ${it.negocioId}") } }
+    }
+
+    suspend fun changeOrder(id: Long, action: OrderAction): Result<PedidoDto> = api.call {
+        when (action) {
+            OrderAction.APROBAR -> api.pedidos.aprobarPedido(id)
+            OrderAction.RECHAZAR -> api.pedidos.rechazarPedido(id)
+            OrderAction.DESPACHAR -> api.pedidos.despacharPedido(id)
+        }
+    }
+
+    /** Crea la lección y luego su receta; si la receta falla, la lección no queda a medias. */
+    suspend fun createLesson(req: LeccionRequest, receta: RecetaDto?): Result<Long> {
+        val leccion = api.call { api.catalogo.crearLeccion(req) }.getOrElse { return Result.failure(it) }
+        if (receta != null) {
+            api.call { api.catalogo.guardarReceta(leccion.id, receta) }.onFailure {
+                discardLesson(leccion.id)
+                return Result.failure(it)
+            }
+        }
+        return Result.success(leccion.id)
+    }
+
+    suspend fun uploadVideo(leccionId: Long, uri: Uri, thumbnail: ByteArray?, onProgress: (Float) -> Unit): Result<VideoDto> {
+        val resolver = appContext.contentResolver
+        val body = UriRequestBody(resolver, uri, "video/mp4".toMediaType()) { sent, total ->
+            if (total > 0) onProgress(sent.toFloat() / total)
+        }
+        val video = MultipartBody.Part.createFormData("video", "video.mp4", body)
+        val mini = thumbnail?.let { MultipartBody.Part.createFormData("miniatura", "miniatura.jpg", it.toRequestBody("image/jpeg".toMediaType())) }
+        val id = leccionId.toString().toRequestBody("text/plain".toMediaType())
+        return api.call { api.videos.subirVideo(id, video, mini) }
+    }
+
+    suspend fun discardLesson(leccionId: Long): Result<Unit> = api.call {
+        val r = api.catalogo.borrarLeccion(leccionId)
+        if (!r.isSuccessful) throw HttpException(r)
     }
 
     fun logout() {
@@ -130,21 +214,22 @@ class BackendRepository(context: Context) {
         backendId = id
     )
 
-    private fun LeccionDto.toLesson() = Lesson(
+    private fun LeccionDto.toLesson(video: VideoDto?) = Lesson(
         id = id.toString(),
         title = titulo,
         description = descripcion,
         category = categoria,
         chefName = chef,
-        durationSeconds = 0,
-        durationFormatted = "",
-        youtubeVideoId = youtubeId,
+        durationSeconds = video?.duracionSeg ?: 0,
+        durationFormatted = formatDuration(video?.duracionSeg ?: 0),
         difficulty = dificultad,
         recommendedFor = recomendadoPara.map { BusinessType.fromBackend(it) },
         productsUsed = insumos.map { it.toProduct() },
         recipe = receta?.let { Recipe(it.ingredientes, it.pasos) },
         backendId = id,
-        hasRecipe = tieneReceta
+        hasRecipe = tieneReceta,
+        hasVideo = video != null,
+        hasThumbnail = video?.tieneMiniatura == true
     )
 
     private fun PerfilDto.toUser(progreso: List<ProgresoDto>) = User(

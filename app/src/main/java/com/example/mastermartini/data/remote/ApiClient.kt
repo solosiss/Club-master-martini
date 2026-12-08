@@ -43,6 +43,11 @@ class ApiClient(private val session: SessionStore, baseUrl: String = BuildConfig
     val usuarios: UsuariosApi = retrofit.create(UsuariosApi::class.java)
     val catalogo: CatalogoApi = retrofit.create(CatalogoApi::class.java)
     val pedidos: PedidosApi = retrofit.create(PedidosApi::class.java)
+    // Los videos pueden ser pesados: la subida tiene más tiempo que el resto de las llamadas.
+    private val retrofitVideos = retrofit.newBuilder()
+        .client(okHttp.newBuilder().readTimeout(10, TimeUnit.MINUTES).writeTimeout(10, TimeUnit.MINUTES).build())
+        .build()
+    val videos: VideosApi = retrofitVideos.create(VideosApi::class.java)
 
     suspend fun <T> call(block: suspend () -> T): Result<T> = try {
         Result.success(block())

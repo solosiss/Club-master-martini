@@ -12,19 +12,23 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.ui.PlayerView
+import com.example.mastermartini.data.remote.VideoAccess
 
-/** Reproductor propio (asset o https); se pausa al salir de la app y se libera al salir de la pantalla. */
+/** Reproduce el video de una lección desde el backend (con la sesión); se pausa al salir de la app y se libera al salir de la pantalla. */
 @Composable
-fun VideoPlayer(uri: String, onError: () -> Unit, modifier: Modifier = Modifier) {
+fun VideoPlayer(leccionId: Long, onError: () -> Unit, modifier: Modifier = Modifier) {
     val context = LocalContext.current
-    val player = remember(uri) {
-        ExoPlayer.Builder(context).build().apply {
+    val player = remember(leccionId) {
+        val http = DefaultHttpDataSource.Factory().setDefaultRequestProperties(VideoAccess.headers())
+        ExoPlayer.Builder(context).setMediaSourceFactory(DefaultMediaSourceFactory(http)).build().apply {
             addListener(object : Player.Listener {
                 override fun onPlayerError(error: PlaybackException) = onError()
             })
-            setMediaItem(MediaItem.fromUri(uri))
+            setMediaItem(MediaItem.fromUri(VideoAccess.videoUrl(leccionId)))
             prepare()
             playWhenReady = true
         }

@@ -57,17 +57,7 @@ data class ActualizarPerfilRequest(
     val numEmpleados: Int? = null
 )
 
-data class UsuarioDto(
-    val id: Long,
-    val nombre: String,
-    val email: String,
-    val rol: String,
-    val activo: Boolean
-)
 
-data class CrearMiembroRequest(val nombre: String, val email: String, val password: String, val rol: String)
-data class ActualizarMiembroRequest(val nombre: String? = null, val rol: String? = null)
-data class CrearComercialRequest(val nombre: String, val email: String, val password: String)
 
 // --- Catálogo ---
 data class InsumoDto(
@@ -94,7 +84,6 @@ data class LeccionDto(
     val descripcion: String,
     val categoria: String,
     val chef: String,
-    val youtubeId: String,
     val dificultad: String,
     val recomendadoPara: List<String>,
     val insumos: List<InsumoDto>,
@@ -107,11 +96,12 @@ data class LeccionRequest(
     val descripcion: String,
     val categoria: String,
     val chef: String,
-    val youtubeId: String,
     val dificultad: String,
     val recomendadoPara: List<String>,
     val insumoIds: List<Long>
 )
+
+data class VideoDto(val leccionId: Long, val duracionSeg: Int?, val tieneMiniatura: Boolean)
 
 data class ProgresoDto(val leccionId: Long, val guardada: Boolean, val completada: Boolean)
 data class ProgresoRequest(val guardada: Boolean? = null, val completada: Boolean? = null)

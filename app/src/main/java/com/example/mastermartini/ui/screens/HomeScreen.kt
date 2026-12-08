@@ -455,7 +455,7 @@ private fun FeaturedCard(
             .clip(RoundedCornerShape(16.dp))
             .clickable(role = Role.Button, onClickLabel = "Ver " + lesson.title) { onClick() }
     ) {
-        LessonThumbnail(lesson, Modifier.matchParentSize(), highRes = true)
+        LessonThumbnail(lesson, Modifier.matchParentSize())
         // Scrim: transparente a negro (alpha 0.7) en el 40% inferior
         Box(
             Modifier.matchParentSize().background(

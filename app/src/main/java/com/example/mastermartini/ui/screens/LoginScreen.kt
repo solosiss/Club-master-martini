@@ -11,14 +11,10 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.text.font.FontWeight
 import android.util.Patterns
-import androidx.annotation.DrawableRes
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -27,7 +23,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -58,13 +53,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.example.mastermartini.R
 import com.example.mastermartini.ui.components.BrandLogo
@@ -74,26 +67,18 @@ import com.example.mastermartini.ui.theme.HeroBackdrop
 import com.example.mastermartini.ui.theme.MartiniGold
 import com.example.mastermartini.ui.theme.MartiniGreen
 import com.example.mastermartini.ui.theme.MartiniGreenDark
-import com.example.mastermartini.ui.theme.MartiniGreenPale
 import com.example.mastermartini.ui.theme.TextPrimary
 import com.example.mastermartini.ui.theme.TextSecondary
 
 private val FieldShape = RoundedCornerShape(12.dp)
 
-// Cuentas de demostración para la reunión comercial (datos ficticios)
-private data class DemoAccount(@DrawableRes val iconRes: Int, val label: String, val email: String)
-
-private val DemoAccounts = listOf(
-    DemoAccount(R.drawable.ic_biz_cake, "Pastelería", "pasteleria@mastermartini.cl"),
-    DemoAccount(R.drawable.ic_biz_chocolate, "Chocolatería", "chocolateria@mastermartini.cl"),
-    DemoAccount(R.drawable.ic_biz_bread, "Panadería", "panaderia@mastermartini.cl")
-)
-
 @Composable
 fun LoginScreen(
     onLoginSuccess: (email: String, pass: String) -> Unit,
     onNavigateToRegister: () -> Unit,
-    errorMessage: String? = null
+    errorMessage: String? = null,
+    adminMode: Boolean = false,
+    onToggleAdminMode: () -> Unit = {}
 ) {
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
@@ -146,7 +131,7 @@ fun LoginScreen(
             Column(modifier = Modifier.align(Alignment.BottomStart).padding(start = 24.dp, end = 24.dp, bottom = 20.dp)) {
                 Reveal(0) {
                     Text(
-                        "BIENVENIDO AL",
+                        if (adminMode) "ACCESO EXCLUSIVO" else "BIENVENIDO AL",
                         fontSize = 14.sp,
                         fontWeight = FontWeight.Bold,
                         letterSpacing = 3.sp,
@@ -155,7 +140,7 @@ fun LoginScreen(
                 }
                 Reveal(1) {
                     Text(
-                        "Club Master Martini",
+                        if (adminMode) "Master Martini" else "Club Master Martini",
                         fontSize = 34.sp,
                         fontWeight = FontWeight.ExtraBold,
                         letterSpacing = 0.3.sp,
@@ -241,27 +226,12 @@ fun LoginScreen(
             }
 
             Spacer(Modifier.height(28.dp))
-            Text(
-                "Acceso rápido por rubro",
-                style = MaterialTheme.typography.bodyLarge,
-                color = MartiniGreenPale
-            )
-            Spacer(Modifier.height(12.dp))
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                DemoAccounts.forEachIndexed { i, account ->
-                    Reveal(index = 3 + i, modifier = Modifier.weight(1f)) {
-                        DemoTile(account.label, account.iconRes, Modifier.fillMaxWidth()) {
-                            email = account.email
-                            password = "123456"
-                            localError = null
-                        }
-                    }
-                }
-            }
-
             Spacer(Modifier.height(16.dp))
-            TextButton(onClick = onNavigateToRegister, modifier = Modifier.heightIn(min = 56.dp)) {
+            if (!adminMode) TextButton(onClick = onNavigateToRegister, modifier = Modifier.heightIn(min = 56.dp)) {
                 Text("¿Aún no tienes cuenta? Regístrate", color = Color.White, style = MaterialTheme.typography.bodyLarge)
+            }
+            TextButton(onClick = onToggleAdminMode, modifier = Modifier.heightIn(min = 48.dp)) {
+                Text(if (adminMode) "Volver al acceso de negocios" else "Acceso Master Martini", color = Color.White.copy(alpha = 0.75f), style = MaterialTheme.typography.bodyMedium)
             }
             Spacer(Modifier.height(16.dp))
         }
@@ -288,22 +258,3 @@ private fun fieldColors() = OutlinedTextFieldDefaults.colors(
     focusedTextColor = TextPrimary,
     unfocusedTextColor = TextPrimary
 )
-
-@Composable
-private fun DemoTile(label: String, @DrawableRes iconRes: Int, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    Surface(
-        modifier = modifier.heightIn(min = 80.dp).clickable(role = Role.Button) { onClick() },
-        shape = FieldShape,
-        color = Color.White
-    ) {
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center,
-            modifier = Modifier.padding(8.dp)
-        ) {
-            Icon(painterResource(iconRes), contentDescription = null, tint = MartiniGreen, modifier = Modifier.size(32.dp))
-            Spacer(Modifier.height(4.dp))
-            Text(label, style = MaterialTheme.typography.labelLarge, color = MartiniGreenDark, textAlign = TextAlign.Center)
-        }
-    }
-}

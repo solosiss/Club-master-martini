@@ -1,6 +1,10 @@
 package com.example.mastermartini.data.remote
 
+import okhttp3.MultipartBody
+import okhttp3.RequestBody
 import retrofit2.Response
+import retrofit2.http.Multipart
+import retrofit2.http.Part
 import retrofit2.http.Body
 import retrofit2.http.DELETE
 import retrofit2.http.GET
@@ -30,26 +34,24 @@ interface UsuariosApi {
     @PUT("usuarios/perfil")
     suspend fun actualizarPerfil(@Body req: ActualizarPerfilRequest): PerfilDto
 
-    @GET("usuarios/equipo")
-    suspend fun listarEquipo(): List<UsuarioDto>
-
-    @POST("usuarios/equipo")
-    suspend fun crearMiembro(@Body req: CrearMiembroRequest): UsuarioDto
-
-    @PUT("usuarios/equipo/{id}")
-    suspend fun actualizarMiembro(@Path("id") id: Long, @Body req: ActualizarMiembroRequest): UsuarioDto
-
-    @DELETE("usuarios/equipo/{id}")
-    suspend fun borrarMiembro(@Path("id") id: Long): Response<Unit>
-
     @GET("usuarios/negocios")
     suspend fun listarNegocios(): List<NegocioDto>
 
     @PUT("usuarios/negocios/{id}/verificar")
     suspend fun verificarNegocio(@Path("id") id: Long): NegocioDto
+}
 
-    @POST("usuarios/comerciales")
-    suspend fun crearComercial(@Body req: CrearComercialRequest): UsuarioDto
+interface VideosApi {
+    @GET("videos/videos")
+    suspend fun listarVideos(): List<VideoDto>
+
+    @Multipart
+    @POST("videos/videos")
+    suspend fun subirVideo(
+        @Part("leccionId") leccionId: RequestBody,
+        @Part video: MultipartBody.Part,
+        @Part miniatura: MultipartBody.Part?
+    ): VideoDto
 }
 
 interface CatalogoApi {

@@ -42,7 +42,7 @@ data class User(
     val favoriteLessonIds: Set<String> = emptySet(),
     val completedLessonIds: Set<String> = emptySet(),
     val largeTextEnabled: Boolean = false,
-    val role: String = "ADMIN",
+    val role: String = "CLIENTE",
     val businessId: Long? = null,
     val verified: Boolean = true
 )
@@ -73,16 +73,15 @@ data class Lesson(
     val chefName: String,
     val durationSeconds: Int,
     val durationFormatted: String,
-    val youtubeVideoId: String = "",
     val difficulty: String, // Básico, Intermedio, Avanzado
     val recommendedFor: List<BusinessType>,
     val productsUsed: List<Product>,
     val recipe: Recipe? = null,
     val backendId: Long? = null,
-    val hasRecipe: Boolean = recipe != null
-)   {
-    val thumbnailUrl: String get() = "https://i.ytimg.com/vi/$youtubeVideoId/hqdefault.jpg"
-}
+    val hasRecipe: Boolean = recipe != null,
+    val hasVideo: Boolean = false,
+    val hasThumbnail: Boolean = false
+)
 
 /**
  * Solicitud de muestra técnica de insumos (comercial)

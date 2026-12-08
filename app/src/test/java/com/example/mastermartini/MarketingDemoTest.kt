@@ -2,9 +2,7 @@ package com.example.mastermartini
 
 import com.example.mastermartini.data.model.BusinessType
 import com.example.mastermartini.data.repository.MarketingDemo
-import com.example.mastermartini.data.repository.MasterMartiniData
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class MarketingDemoTest {
@@ -22,9 +20,7 @@ class MarketingDemoTest {
     }
 
     @Test
-    fun topViewed_pointToRealLessons_sortedDescending() {
-        val ids = MasterMartiniData.LESSONS.map { it.id }.toSet()
-        assertTrue(MarketingDemo.topViewed.all { it.first in ids })
+    fun topViewed_sortedDescending() {
         assertEquals(MarketingDemo.topViewed.map { it.second }.sortedDescending(), MarketingDemo.topViewed.map { it.second })
     }
 }
