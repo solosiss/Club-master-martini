@@ -78,4 +78,16 @@ object FormValidators {
             else -> null
         }
     }
+
+    /** La búsqueda de postres puede ir vacía (muestra todos), pero si se escribe algo debe tener sentido. */
+    fun searchQuery(query: String): String? {
+        val q = query.trim()
+        return when {
+            q.isEmpty() -> null
+            q.length < 2 -> "Escribe al menos 2 letras para buscar."
+            q.length > 40 -> "La búsqueda no puede pasar de 40 caracteres."
+            q.none { it.isLetterOrDigit() } -> "Usa letras o números para buscar."
+            else -> null
+        }
+    }
 }

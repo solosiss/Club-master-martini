@@ -99,6 +99,7 @@ fun HomeScreen(
     onSelectLesson: (Lesson) -> Unit,
     onToggleFavorite: (String) -> Unit,
     onNavigateToCatalog: () -> Unit,
+    onOpenPostres: () -> Unit = {},
     sampleRequests: List<SampleRequest> = emptyList(),
     currentTab: Int = 0,
     onSelectTab: (Int) -> Unit
@@ -331,6 +332,28 @@ fun HomeScreen(
                                     text = "Prueba en tu cocina la calidad de los insumos Master Martini, sin costo.",
                                     style = MaterialTheme.typography.bodyLarge,
                                     color = MartiniGreenPale
+                                )
+                            }
+                        }
+                        Card(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 6.dp)
+                                .clickable(role = Role.Button) { onOpenPostres() },
+                            shape = RoundedCornerShape(12.dp),
+                            colors = CardDefaults.cardColors(containerColor = MartiniGold)
+                        ) {
+                            Column(modifier = Modifier.padding(20.dp)) {
+                                Text(
+                                    text = "Postres de inspiración",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = MartiniGreenDark
+                                )
+                                Spacer(Modifier.height(4.dp))
+                                Text(
+                                    text = "Busca recetas de postres y guarda tus favoritas en el teléfono.",
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    color = MartiniGreenDark
                                 )
                             }
                         }

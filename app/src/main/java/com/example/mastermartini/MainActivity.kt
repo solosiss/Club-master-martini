@@ -32,6 +32,13 @@ import com.example.mastermartini.ui.screens.AdminScreen
 import com.example.mastermartini.ui.screens.LoginScreen
 import com.example.mastermartini.ui.screens.NuevaLeccionScreen
 import com.example.mastermartini.ui.screens.NuevoProductoScreen
+import com.example.mastermartini.ui.screens.PostresScreen
+import com.example.mastermartini.ui.viewmodel.PostresViewModel
+import com.example.mastermartini.ui.viewmodel.PostresViewModelFactory
+import com.example.mastermartini.data.local.AppDatabase
+import com.example.mastermartini.data.remote.MealApi
+import com.example.mastermartini.data.repository.PostresRepository
+import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.mastermartini.ui.screens.ProductCatalogScreen
 import com.example.mastermartini.ui.screens.ProfileScreen
 import com.example.mastermartini.ui.screens.RegisterScreen
@@ -51,6 +58,7 @@ sealed class AppScreen {
     object Admin : AppScreen()
     object NewLesson : AppScreen()
     object NewProduct : AppScreen()
+    object Postres : AppScreen()
 }
 
 class MainActivity : ComponentActivity() {
@@ -70,6 +78,7 @@ class MainActivity : ComponentActivity() {
 fun ClubMasterMartiniApp(backend: BackendRepository) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val postresRepo = remember(context) { PostresRepository(MealApi.create(), AppDatabase.obtener(context).postreDao()) }
 
     var currentUser by remember { mutableStateOf<User?>(null) }
     var currentScreen by remember { mutableStateOf<AppScreen>(AppScreen.Splash) }
@@ -150,6 +159,7 @@ fun ClubMasterMartiniApp(backend: BackendRepository) {
             is AppScreen.Register -> currentScreen = AppScreen.Login
             is AppScreen.NewLesson -> currentScreen = AppScreen.Admin
             is AppScreen.NewProduct -> currentScreen = AppScreen.Admin
+            is AppScreen.Postres -> currentScreen = AppScreen.Main
             else -> {}
         }
     }
@@ -247,6 +257,7 @@ fun ClubMasterMartiniApp(backend: BackendRepository) {
                                             onNavigateToCatalog = {
                                                 currentMainTab = 1
                                             },
+                                            onOpenPostres = { currentScreen = AppScreen.Postres },
                                             sampleRequests = sampleRequestsState,
                                             currentTab = currentMainTab,
                                             onSelectTab = { selectedTab ->
@@ -409,6 +420,11 @@ fun ClubMasterMartiniApp(backend: BackendRepository) {
                                 currentScreen = AppScreen.Admin
                             }
                         )
+                    }
+
+                    is AppScreen.Postres -> {
+                        val postresViewModel: PostresViewModel = viewModel(factory = PostresViewModelFactory(postresRepo))
+                        PostresScreen(viewModel = postresViewModel, onBack = { currentScreen = AppScreen.Main })
                     }
 
                     is AppScreen.NewProduct -> {
