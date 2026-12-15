@@ -31,6 +31,7 @@ import com.example.mastermartini.ui.screens.HomeScreen
 import com.example.mastermartini.ui.screens.AdminScreen
 import com.example.mastermartini.ui.screens.LoginScreen
 import com.example.mastermartini.ui.screens.NuevaLeccionScreen
+import com.example.mastermartini.ui.screens.NuevoProductoScreen
 import com.example.mastermartini.ui.screens.MarketingScreen
 import com.example.mastermartini.ui.screens.ProductCatalogScreen
 import com.example.mastermartini.ui.screens.ProfileScreen
@@ -51,6 +52,7 @@ sealed class AppScreen {
     object Marketing : AppScreen()
     object Admin : AppScreen()
     object NewLesson : AppScreen()
+    object NewProduct : AppScreen()
 }
 
 class MainActivity : ComponentActivity() {
@@ -76,6 +78,7 @@ fun ClubMasterMartiniApp(backend: BackendRepository) {
     var currentMainTab by remember { mutableIntStateOf(0) }
     var loginError by remember { mutableStateOf<String?>(null) }
     var adminLogin by remember { mutableStateOf(false) }
+    var adminTab by remember { mutableIntStateOf(0) }
 
     var lessons by remember { mutableStateOf<List<Lesson>>(emptyList()) }
     var catalog by remember { mutableStateOf<List<Product>>(emptyList()) }
@@ -149,6 +152,7 @@ fun ClubMasterMartiniApp(backend: BackendRepository) {
             is AppScreen.Marketing -> currentScreen = AppScreen.Profile
             is AppScreen.Register -> currentScreen = AppScreen.Login
             is AppScreen.NewLesson -> currentScreen = AppScreen.Admin
+            is AppScreen.NewProduct -> currentScreen = AppScreen.Admin
             else -> {}
         }
     }
@@ -379,14 +383,20 @@ fun ClubMasterMartiniApp(backend: BackendRepository) {
                         AdminScreen(
                             backend = backend,
                             lessons = lessons,
+                            products = catalog,
+                            tab = adminTab,
+                            onTabChange = { adminTab = it },
                             onNewLesson = { currentScreen = AppScreen.NewLesson },
+                            onNewProduct = { currentScreen = AppScreen.NewProduct },
                             onLessonsChanged = { scope.launch { backend.loadLessons().onSuccess { lessons = it } } },
+                            onProductsChanged = { scope.launch { backend.loadProducts().onSuccess { catalog = it } } },
                             onLogout = {
                                 backend.logout()
                                 currentUser = null
                                 lessons = emptyList()
                                 catalog = emptyList()
                                 adminLogin = false
+                                adminTab = 0
                                 currentScreen = AppScreen.Login
                             }
                         )
@@ -400,6 +410,18 @@ fun ClubMasterMartiniApp(backend: BackendRepository) {
                             onBack = { currentScreen = AppScreen.Admin },
                             onPublished = {
                                 scope.launch { backend.loadLessons().onSuccess { lessons = it } }
+                                currentScreen = AppScreen.Admin
+                            }
+                        )
+                    }
+
+                    is AppScreen.NewProduct -> {
+                        NuevoProductoScreen(
+                            backend = backend,
+                            existingNames = catalog.map { it.name },
+                            onBack = { currentScreen = AppScreen.Admin },
+                            onCreated = {
+                                scope.launch { backend.loadProducts().onSuccess { catalog = it } }
                                 currentScreen = AppScreen.Admin
                             }
                         )

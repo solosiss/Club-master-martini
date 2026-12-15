@@ -16,6 +16,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Category
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.PlayCircle
@@ -39,7 +40,6 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -49,9 +49,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.mastermartini.data.model.Lesson
+import com.example.mastermartini.data.model.Product
 import com.example.mastermartini.data.repository.AdminOrder
 import com.example.mastermartini.data.repository.BackendRepository
 import com.example.mastermartini.data.repository.OrderAction
@@ -70,17 +72,22 @@ import kotlinx.coroutines.launch
 fun AdminScreen(
     backend: BackendRepository,
     lessons: List<Lesson>,
+    products: List<Product>,
+    tab: Int,
+    onTabChange: (Int) -> Unit,
     onNewLesson: () -> Unit,
+    onNewProduct: () -> Unit,
     onLessonsChanged: () -> Unit,
+    onProductsChanged: () -> Unit,
     onLogout: () -> Unit
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var tab by remember { mutableIntStateOf(0) }
     var orders by remember { mutableStateOf<List<AdminOrder>>(emptyList()) }
     var loading by remember { mutableStateOf(true) }
     var error by remember { mutableStateOf<String?>(null) }
     var lessonToDelete by remember { mutableStateOf<Lesson?>(null) }
+    var productToDelete by remember { mutableStateOf<Product?>(null) }
 
     suspend fun reload() {
         loading = true
@@ -115,11 +122,36 @@ fun AdminScreen(
         },
         bottomBar = {
             NavigationBar {
-                NavigationBarItem(selected = tab == 0, onClick = { tab = 0 }, icon = { Icon(Icons.Default.Inventory2, null) }, label = { Text("Pedidos") })
-                NavigationBarItem(selected = tab == 1, onClick = { tab = 1 }, icon = { Icon(Icons.Default.PlayCircle, null) }, label = { Text("Lecciones") })
+                NavigationBarItem(selected = tab == 0, onClick = { onTabChange(0) }, icon = { Icon(Icons.Default.Inventory2, null) }, label = { Text("Pedidos") })
+                NavigationBarItem(selected = tab == 1, onClick = { onTabChange(1) }, icon = { Icon(Icons.Default.PlayCircle, null) }, label = { Text("Lecciones") })
+                NavigationBarItem(selected = tab == 2, onClick = { onTabChange(2) }, icon = { Icon(Icons.Default.Category, null) }, label = { Text("Productos") })
             }
         }
     ) { padding ->
+        productToDelete?.let { p ->
+            AlertDialog(
+                onDismissRequest = { productToDelete = null },
+                title = { Text("¿Eliminar este producto?") },
+                text = { Text("«${p.name}» deja de mostrarse en el catálogo y en las lecciones que lo usan.") },
+                confirmButton = {
+                    TextButton(onClick = {
+                        productToDelete = null
+                        val id = p.backendId ?: return@TextButton
+                        scope.launch {
+                            backend.deleteProduct(id)
+                                .onSuccess {
+                                    Toast.makeText(context, "Producto eliminado", Toast.LENGTH_SHORT).show()
+                                    onProductsChanged()
+                                }
+                                .onFailure {
+                                    Toast.makeText(context, it.message ?: "No se pudo eliminar el producto", Toast.LENGTH_LONG).show()
+                                }
+                        }
+                    }) { Text("Eliminar", color = Color(0xFFB3261E), fontWeight = FontWeight.Bold) }
+                },
+                dismissButton = { TextButton(onClick = { productToDelete = null }) { Text("Cancelar") } }
+            )
+        }
         lessonToDelete?.let { l ->
             AlertDialog(
                 onDismissRequest = { lessonToDelete = null },
@@ -151,7 +183,7 @@ fun AdminScreen(
                 LazyColumn(contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     items(orders, key = { it.pedido.id }) { OrderCard(it, ::act) }
                 }
-            } else {
+            } else if (tab == 1) {
                 Button(
                     onClick = onNewLesson,
                     colors = ButtonDefaults.buttonColors(containerColor = MartiniGold, contentColor = MartiniGreenDark),
@@ -175,6 +207,30 @@ fun AdminScreen(
                                 }
                                 IconButton(onClick = { lessonToDelete = l }) {
                                     Icon(Icons.Default.Delete, contentDescription = "Eliminar lección ${l.title}", tint = Color(0xFFB3261E))
+                                }
+                            }
+                        }
+                    }
+                }
+            } else {
+                Button(
+                    onClick = onNewProduct,
+                    colors = ButtonDefaults.buttonColors(containerColor = MartiniGold, contentColor = MartiniGreenDark),
+                    modifier = Modifier.fillMaxWidth().padding(16.dp).height(56.dp)
+                ) {
+                    Icon(Icons.Default.Add, contentDescription = null)
+                    Text("  Nuevo producto", fontWeight = FontWeight.ExtraBold)
+                }
+                LazyColumn(contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(products, key = { it.id }) { p ->
+                        Card(colors = CardDefaults.cardColors(containerColor = BakerySurface), modifier = Modifier.fillMaxWidth()) {
+                            Row(Modifier.padding(start = 12.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Column(Modifier.weight(1f)) {
+                                    Text(p.name, fontWeight = FontWeight.Bold, color = TextPrimary)
+                                    Text(p.description, fontSize = 12.sp, color = TextSecondary, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                }
+                                IconButton(onClick = { productToDelete = p }) {
+                                    Icon(Icons.Default.Delete, contentDescription = "Eliminar producto ${p.name}", tint = Color(0xFFB3261E))
                                 }
                             }
                         }

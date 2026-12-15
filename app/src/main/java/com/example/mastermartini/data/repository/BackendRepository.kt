@@ -20,6 +20,7 @@ import com.example.mastermartini.data.remote.ActualizarPerfilRequest
 import com.example.mastermartini.data.remote.ApiClient
 import com.example.mastermartini.data.remote.CrearPedidoRequest
 import com.example.mastermartini.data.remote.InsumoDto
+import com.example.mastermartini.data.remote.InsumoRequest
 import com.example.mastermartini.data.remote.ItemReq
 import com.example.mastermartini.data.remote.LeccionDto
 import com.example.mastermartini.data.remote.LoginRequest
@@ -209,6 +210,16 @@ class BackendRepository(
             }.onFailure { return Result.failure(it) }
         }
         return discardLesson(leccionId)
+    }
+
+    /** Crea un producto (insumo) en el catálogo; el servidor rechaza con 409 si el nombre ya existe. */
+    suspend fun createProduct(name: String, description: String): Result<Product> =
+        api.call { api.catalogo.crearInsumo(InsumoRequest(name.trim(), description.trim())).toProduct() }
+
+    /** El servidor no lo borra de la base: lo marca inactivo y deja de aparecer en el catálogo y en las lecciones. */
+    suspend fun deleteProduct(insumoId: Long): Result<Unit> = api.call {
+        val r = api.catalogo.borrarInsumo(insumoId)
+        if (!r.isSuccessful) throw HttpException(r)
     }
 
     fun logout() {

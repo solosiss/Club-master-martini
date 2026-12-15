@@ -47,4 +47,35 @@ object FormValidators {
         youtubeInput.isBlank() && !hasVideoFile -> "Agrega un enlace de YouTube o elige un video del teléfono."
         else -> null
     }
+
+    const val PRODUCT_NAME_MAX = 150
+    const val PRODUCT_DESCRIPTION_MAX = 500
+
+    /**
+     * Deja un nombre en su forma comparable: sin mayúsculas, sin tildes y sin símbolos ni espacios repetidos.
+     * Sigue el mismo criterio con el que el servidor arma la clave de un producto, así "Bravo  Crem" y "bravo crem"
+     * cuentan como el mismo producto también aquí, antes de enviar nada.
+     */
+    fun normalizeName(name: String): String =
+        java.text.Normalizer.normalize(name.trim().lowercase(), java.text.Normalizer.Form.NFD)
+            .replace(Regex("\\p{M}"), "")
+            .replace(Regex("[^a-z0-9]+"), " ")
+            .trim()
+
+    /** Un producto necesita nombre y descripción dentro de los largos que acepta la base de datos, y no repetir uno existente. */
+    fun product(name: String, description: String, existingNames: List<String>): String? {
+        val n = name.trim()
+        val d = description.trim()
+        return when {
+            n.isEmpty() -> "Escribe el nombre del producto."
+            n.length < 3 -> "El nombre debe tener al menos 3 caracteres."
+            n.length > PRODUCT_NAME_MAX -> "El nombre no puede pasar de $PRODUCT_NAME_MAX caracteres."
+            normalizeName(n).isEmpty() -> "El nombre debe incluir letras o números."
+            existingNames.any { normalizeName(it) == normalizeName(n) } -> "Ya existe un producto con ese nombre."
+            d.isEmpty() -> "Escribe una descripción del producto."
+            d.length < 10 -> "La descripción debe tener al menos 10 caracteres."
+            d.length > PRODUCT_DESCRIPTION_MAX -> "La descripción no puede pasar de $PRODUCT_DESCRIPTION_MAX caracteres."
+            else -> null
+        }
+    }
 }
