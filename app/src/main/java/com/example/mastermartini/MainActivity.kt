@@ -32,7 +32,6 @@ import com.example.mastermartini.ui.screens.AdminScreen
 import com.example.mastermartini.ui.screens.LoginScreen
 import com.example.mastermartini.ui.screens.NuevaLeccionScreen
 import com.example.mastermartini.ui.screens.NuevoProductoScreen
-import com.example.mastermartini.ui.screens.MarketingScreen
 import com.example.mastermartini.ui.screens.ProductCatalogScreen
 import com.example.mastermartini.ui.screens.ProfileScreen
 import com.example.mastermartini.ui.screens.RegisterScreen
@@ -49,7 +48,6 @@ sealed class AppScreen {
     object Main : AppScreen()
     data class VideoDetail(val lesson: Lesson) : AppScreen()
     object Profile : AppScreen()
-    object Marketing : AppScreen()
     object Admin : AppScreen()
     object NewLesson : AppScreen()
     object NewProduct : AppScreen()
@@ -149,7 +147,6 @@ fun ClubMasterMartiniApp(backend: BackendRepository) {
             is AppScreen.Main -> currentMainTab = 0
             is AppScreen.VideoDetail -> currentScreen = AppScreen.Main
             is AppScreen.Profile -> currentScreen = AppScreen.Main
-            is AppScreen.Marketing -> currentScreen = AppScreen.Profile
             is AppScreen.Register -> currentScreen = AppScreen.Login
             is AppScreen.NewLesson -> currentScreen = AppScreen.Admin
             is AppScreen.NewProduct -> currentScreen = AppScreen.Admin
@@ -373,7 +370,6 @@ fun ClubMasterMartiniApp(backend: BackendRepository) {
                                     currentScreen = AppScreen.Login
                                     currentMainTab = 0
                                 },
-                                onOpenMarketing = { currentScreen = AppScreen.Marketing },
                                 onNavigateBack = { currentScreen = AppScreen.Main }
                             )
                         }
@@ -424,13 +420,6 @@ fun ClubMasterMartiniApp(backend: BackendRepository) {
                                 scope.launch { backend.loadProducts().onSuccess { catalog = it } }
                                 currentScreen = AppScreen.Admin
                             }
-                        )
-                    }
-
-                    is AppScreen.Marketing -> {
-                        MarketingScreen(
-                            lessons = lessons,
-                            onNavigateBack = { currentScreen = AppScreen.Profile }
                         )
                     }
                 }

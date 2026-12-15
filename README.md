@@ -31,7 +31,7 @@ La aplicación resuelve de forma concreta la necesidad del socio formador de:
 
 ## Identidad visual y contenido
 
-- **Pantallas nuevas:** Splash, Login con hero fotográfico y acceso rápido por rubro, Home con saludo y lección destacada, y **Vista Marketing** (Perfil > "Ver panel de marketing") con leads por rubro, muestras por estado y videos más vistos. Sus cifras son de demostración y la pantalla lo avisa.
+- **Pantallas nuevas:** Splash, Login con hero fotográfico y acceso rápido por rubro, Home con saludo y lección destacada.
 - **Foto del login:** fotografía de Unsplash (licencia Unsplash, uso libre), incluida en `res/drawable-nodpi/login_hero.jpg`. Reemplazable por una foto propia de producto.
 - **Íconos de rubro:** set Tabler Icons (licencia MIT), convertidos a `res/drawable/ic_biz_*.xml`: pan, pastel, chocolate, helado, gorro de chef y tienda.
 - **Logo:** PNG del sitio escalado 4x (única versión disponible). Reemplazar por SVG o PNG en alta resolución cuando Master Martini lo entregue (`res/drawable-nodpi/logo_master_martini.png`).

@@ -25,7 +25,6 @@ import android.content.ActivityNotFoundException
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.ui.res.painterResource
-import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
 import androidx.compose.foundation.background
@@ -102,7 +101,6 @@ fun ProfileScreen(
     sampleRequests: List<SampleRequest>,
     onUpdateUser: (User) -> Unit,
     onLogout: () -> Unit,
-    onOpenMarketing: () -> Unit,
     onNavigateBack: () -> Unit
 ) {
     var showEditDialog by remember { mutableStateOf(false) }
@@ -453,20 +451,6 @@ fun ProfileScreen(
             }
 
             Spacer(modifier = Modifier.height(20.dp))
-
-            // Acceso al panel comercial (demostración para los dueños)
-            Button(
-                onClick = onOpenMarketing,
-                modifier = Modifier.fillMaxWidth().height(56.dp),
-                shape = RoundedCornerShape(12.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = MartiniGold, contentColor = MartiniGreenDark)
-            ) {
-                Icon(Icons.Default.BarChart, contentDescription = null, modifier = Modifier.size(20.dp))
-                Spacer(modifier = Modifier.width(8.dp))
-                Text(text = "Ver panel de marketing", fontSize = 16.sp, fontWeight = FontWeight.Bold)
-            }
-
-            Spacer(modifier = Modifier.height(12.dp))
 
             // Botón de Cerrar Sesión
             OutlinedButton(
