@@ -1,6 +1,7 @@
 package com.example.mastermartini.data.repository
 
 import android.content.Context
+import com.example.mastermartini.BuildConfig
 import android.net.Uri
 import com.example.mastermartini.data.remote.LeccionRequest
 import com.example.mastermartini.data.remote.RecetaDto
@@ -42,10 +43,13 @@ fun formatDuration(seconds: Int): String = when {
     else -> "%d:%02d".format(seconds / 60, seconds % 60)
 }
 
-class BackendRepository(context: Context) {
+class BackendRepository(
+    context: Context,
+    val session: SessionStore = SessionStore(context.applicationContext),
+    baseUrl: String = BuildConfig.API_BASE_URL
+) {
     private val appContext = context.applicationContext
-    val session = SessionStore(appContext)
-    val api = ApiClient(session)
+    val api = ApiClient(session, baseUrl)
 
     init {
         VideoAccess.token = { session.token }
@@ -196,6 +200,17 @@ class BackendRepository(context: Context) {
         if (!r.isSuccessful) throw HttpException(r)
     }
 
+    /** Borra la lección (y antes su video propio, si lo tiene). Si el video ya no existe (404) sigue igual. */
+    suspend fun deleteLesson(leccionId: Long, hasVideo: Boolean): Result<Unit> {
+        if (hasVideo) {
+            api.call {
+                val r = api.videos.borrarVideo(leccionId)
+                if (!r.isSuccessful && r.code() != 404) throw HttpException(r)
+            }.onFailure { return Result.failure(it) }
+        }
+        return discardLesson(leccionId)
+    }
+
     fun logout() {
         session.clear()
     }
@@ -229,7 +244,8 @@ class BackendRepository(context: Context) {
         backendId = id,
         hasRecipe = tieneReceta,
         hasVideo = video != null,
-        hasThumbnail = video?.tieneMiniatura == true
+        hasThumbnail = video?.tieneMiniatura == true,
+        youtubeId = youtubeId?.takeIf { it.isNotBlank() }
     )
 
     private fun PerfilDto.toUser(progreso: List<ProgresoDto>) = User(

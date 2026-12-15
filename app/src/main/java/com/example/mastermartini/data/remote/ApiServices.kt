@@ -52,6 +52,9 @@ interface VideosApi {
         @Part video: MultipartBody.Part,
         @Part miniatura: MultipartBody.Part?
     ): VideoDto
+
+    @DELETE("videos/videos/{leccionId}")
+    suspend fun borrarVideo(@Path("leccionId") leccionId: Long): Response<Unit>
 }
 
 interface CatalogoApi {

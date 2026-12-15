@@ -17,5 +17,11 @@ local.properties
 .kotlin/
 /.idea/
 
+# Firma del APK: nunca al repositorio (público)
+keystore.properties
+*.jks
+*.keystore
+app/release/
+
 # Videos de Master Martini: no van al repositorio (derechos y tamaño)
 app/src/main/assets/videos/

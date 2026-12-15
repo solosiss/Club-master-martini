@@ -1,5 +1,6 @@
 package com.example.mastermartini.ui.screens
 
+import com.example.mastermartini.util.FormValidators
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
@@ -466,22 +467,9 @@ fun RegisterScreen(
             // Botón de Envío / Registrarse
             Button(
                 onClick = {
-                    if (name.isBlank()) {
-                        errorMessage = "Por favor ingresa tu nombre completo."
-                    } else if (email.isBlank() || !email.contains("@")) {
-                        errorMessage = "Ingresa un correo electrónico válido."
-                    } else if (phone.isBlank()) {
-                        errorMessage = "Ingresa un teléfono de contacto."
-                    } else if (password.length < 6) {
-                        errorMessage = "La contraseña debe tener al menos 6 caracteres."
-                    } else if (businessName.isBlank()) {
-                        errorMessage = "Por favor indica el nombre de tu negocio o taller."
-                    } else if (address.isBlank()) {
-                        errorMessage = "Por favor indica tu dirección de despacho o taller."
-                    } else if ((employees.toIntOrNull() ?: 0) < 1) {
-                        errorMessage = "Indica cuántas personas trabajan en tu negocio."
-                    } else if (validacion.trim().lowercase() != "se validar") {
-                        errorMessage = "Escribe \"se validar\" para continuar."
+                    val problem = FormValidators.registration(name, email, phone, password, businessName, address, employees, validacion)
+                    if (problem != null) {
+                        errorMessage = problem
                     } else {
                         val newUser = User(
                             id = "usr_" + UUID.randomUUID().toString().take(8),

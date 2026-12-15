@@ -80,7 +80,9 @@ data class Lesson(
     val backendId: Long? = null,
     val hasRecipe: Boolean = recipe != null,
     val hasVideo: Boolean = false,
-    val hasThumbnail: Boolean = false
+    val hasThumbnail: Boolean = false,
+    /** ID del video en YouTube (canal oficial); se usa cuando la lección no tiene video propio subido. */
+    val youtubeId: String? = null
 )
 
 /**

@@ -16,9 +16,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.PlayCircle
 import androidx.compose.material.icons.filled.Inventory2
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -31,6 +33,7 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -68,6 +71,7 @@ fun AdminScreen(
     backend: BackendRepository,
     lessons: List<Lesson>,
     onNewLesson: () -> Unit,
+    onLessonsChanged: () -> Unit,
     onLogout: () -> Unit
 ) {
     val context = LocalContext.current
@@ -76,6 +80,7 @@ fun AdminScreen(
     var orders by remember { mutableStateOf<List<AdminOrder>>(emptyList()) }
     var loading by remember { mutableStateOf(true) }
     var error by remember { mutableStateOf<String?>(null) }
+    var lessonToDelete by remember { mutableStateOf<Lesson?>(null) }
 
     suspend fun reload() {
         loading = true
@@ -115,6 +120,30 @@ fun AdminScreen(
             }
         }
     ) { padding ->
+        lessonToDelete?.let { l ->
+            AlertDialog(
+                onDismissRequest = { lessonToDelete = null },
+                title = { Text("¿Eliminar esta lección?") },
+                text = { Text("«${l.title}» se borra con su receta y el progreso de los usuarios. No se puede deshacer.") },
+                confirmButton = {
+                    TextButton(onClick = {
+                        lessonToDelete = null
+                        val id = l.backendId ?: return@TextButton
+                        scope.launch {
+                            backend.deleteLesson(id, l.hasVideo)
+                                .onSuccess {
+                                    Toast.makeText(context, "Lección eliminada", Toast.LENGTH_SHORT).show()
+                                    onLessonsChanged()
+                                }
+                                .onFailure {
+                                    Toast.makeText(context, it.message ?: "No se pudo eliminar la lección", Toast.LENGTH_LONG).show()
+                                }
+                        }
+                    }) { Text("Eliminar", color = Color(0xFFB3261E), fontWeight = FontWeight.Bold) }
+                },
+                dismissButton = { TextButton(onClick = { lessonToDelete = null }) { Text("Cancelar") } }
+            )
+        }
         Column(Modifier.fillMaxSize().padding(padding).background(BakeryWarmBackground)) {
             if (tab == 0) {
                 if (error != null) Text(error!!, color = Color(0xFFB3261E), modifier = Modifier.padding(16.dp))
@@ -134,12 +163,19 @@ fun AdminScreen(
                 LazyColumn(contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(lessons, key = { it.id }) { l ->
                         Card(colors = CardDefaults.cardColors(containerColor = BakerySurface), modifier = Modifier.fillMaxWidth()) {
-                            Column(Modifier.padding(12.dp)) {
-                                Text(l.title, fontWeight = FontWeight.Bold, color = TextPrimary)
-                                Text(
-                                    (if (l.hasVideo) "Con video ${l.durationFormatted}".trim() else "Sin video") + " · " + (if (l.hasRecipe) "con receta" else "sin receta"),
-                                    fontSize = 12.sp, color = TextSecondary
-                                )
+                            Row(Modifier.padding(start = 12.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Column(Modifier.weight(1f)) {
+                                    Text(l.title, fontWeight = FontWeight.Bold, color = TextPrimary)
+                                    val video = when {
+                                        l.hasVideo -> "Con video ${l.durationFormatted}".trim()
+                                        l.youtubeId != null -> "Video de YouTube"
+                                        else -> "Sin video"
+                                    }
+                                    Text(video + " · " + (if (l.hasRecipe) "con receta" else "sin receta"), fontSize = 12.sp, color = TextSecondary)
+                                }
+                                IconButton(onClick = { lessonToDelete = l }) {
+                                    Icon(Icons.Default.Delete, contentDescription = "Eliminar lección ${l.title}", tint = Color(0xFFB3261E))
+                                }
                             }
                         }
                     }

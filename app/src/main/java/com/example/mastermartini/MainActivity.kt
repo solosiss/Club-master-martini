@@ -380,6 +380,7 @@ fun ClubMasterMartiniApp(backend: BackendRepository) {
                             backend = backend,
                             lessons = lessons,
                             onNewLesson = { currentScreen = AppScreen.NewLesson },
+                            onLessonsChanged = { scope.launch { backend.loadLessons().onSuccess { lessons = it } } },
                             onLogout = {
                                 backend.logout()
                                 currentUser = null
