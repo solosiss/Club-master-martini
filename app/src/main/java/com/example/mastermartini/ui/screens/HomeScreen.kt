@@ -308,6 +308,13 @@ fun HomeScreen(
                 if (searchQuery.isBlank() && selectedType == null) {
                     item {
                         Column(modifier = Modifier.padding(vertical = 4.dp)) {
+                            Text(
+                                text = "Novedades",
+                                fontSize = 17.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = MartiniGreenDark,
+                                modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp)
+                            )
                             LazyRow(
                                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                                 contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 8.dp)
@@ -342,7 +349,7 @@ fun HomeScreen(
                                 )
                                 Spacer(Modifier.height(4.dp))
                                 Text(
-                                    text = "Prueba en tu cocina la calidad de los insumos Master Martini. Tu primera muestra es gratis.",
+                                    text = "La primera unidad es gratis. Hasta 10 muestras por producto y un máximo de 30 al mes.",
                                     style = MaterialTheme.typography.bodyLarge,
                                     color = MartiniGreenPale
                                 )

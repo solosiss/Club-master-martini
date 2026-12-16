@@ -99,6 +99,7 @@ import com.example.mastermartini.ui.theme.TextSecondary
 fun ProfileScreen(
     user: User,
     sampleRequests: List<SampleRequest>,
+    onOpenOrders: () -> Unit = {},
     onUpdateUser: (User) -> Unit,
     onLogout: () -> Unit,
     onNavigateBack: () -> Unit
@@ -350,68 +351,24 @@ fun ProfileScreen(
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
                     Text(
-                        text = "Mis Solicitudes de Muestras Master Martini",
+                        text = "Mis pedidos de muestras",
                         fontSize = 15.sp,
                         fontWeight = FontWeight.Bold,
                         color = MartiniGreen
                     )
                     Text(
-                        text = "Seguimiento de envíos para pruebas técnicas en tu taller:",
+                        text = "Revisa en qué va cada pedido y qué pediste.",
                         fontSize = 12.sp,
                         color = TextSecondary,
                         modifier = Modifier.padding(top = 2.dp, bottom = 12.dp)
                     )
 
-                    if (sampleRequests.isEmpty()) {
-                        Text(
-                            text = "Aún no has solicitado muestras de insumos. Explora las lecciones técnicas y solicita muestras gratuitas.",
-                            fontSize = 14.sp,
-                            color = TextSecondary,
-                            modifier = Modifier.padding(vertical = 8.dp)
-                        )
-                    } else {
-                        sampleRequests.forEach { sample ->
-                            Surface(
-                                shape = RoundedCornerShape(8.dp),
-                                color = BakerySurfaceVariant,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(vertical = 4.dp)
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(10.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text(
-                                            text = if (sample.quantity > 1) "${sample.productName} ×${sample.quantity}" else sample.productName,
-                                            fontSize = 14.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            color = TextPrimary
-                                        )
-                                        Text(
-                                            text = "Fecha: ${sample.requestedAt} · Destino: ${sample.deliveryAddress.take(24)}…",
-                                            fontSize = 12.sp,
-                                            color = TextSecondary
-                                        )
-                                    }
-
-                                    Surface(
-                                        shape = RoundedCornerShape(4.dp),
-                                        color = if (sample.status == "Entregada") SuccessSurface else GoldSurface
-                                    ) {
-                                        Text(
-                                            text = sample.status,
-                                            fontSize = 12.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            color = if (sample.status == "Entregada") SuccessGreen else GoldInk,
-                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp)
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
+                    Button(
+                        onClick = onOpenOrders,
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
+                        shape = RoundedCornerShape(10.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = MartiniGreen)
+                    ) { Text("Ver mis pedidos", fontWeight = FontWeight.Bold) }
                 }
             }
 

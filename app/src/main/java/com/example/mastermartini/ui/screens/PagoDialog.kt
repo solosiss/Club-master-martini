@@ -85,9 +85,7 @@ fun PagoDialog(unidades: Int, ocupado: Boolean, onPagar: (metodo: String) -> Uni
                         Text(nombre, color = TextPrimary)
                     }
                 }
-                if (medio == "WEBPAY") {
-                    Text("Pagarás a través de Webpay Plus.", color = TextSecondary)
-                } else {
+                if (medio != "WEBPAY") {
                     Campo(numero, "Número de tarjeta", 16, ocupado) { numero = it; error = null }
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         Campo(vence, "Vence (MMAA)", 4, ocupado, Modifier.weight(1f)) { vence = it; error = null }

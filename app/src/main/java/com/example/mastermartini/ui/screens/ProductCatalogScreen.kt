@@ -59,6 +59,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.imePadding
 import coil.compose.AsyncImage
 import com.example.mastermartini.data.model.Product
 import com.example.mastermartini.data.model.User
@@ -77,13 +80,15 @@ import com.example.mastermartini.util.sampleButtonLabel
 fun ProductCatalogScreen(
     user: User,
     products: List<Product>,
+    quantities: Map<String, Int>,
+    onQuantities: (Map<String, Int>) -> Unit,
     onRequestSamples: (List<Pair<Product, Int>>, notes: String, onDone: () -> Unit) -> Unit,
     onNavigateBack: () -> Unit
 ) {
     var searchQuery by remember { mutableStateOf("") }
     val startVoice = rememberVoiceSearch { searchQuery = it }
-    var quantities by remember { mutableStateOf(mapOf<String, Int>()) }
     var showDialog by remember { mutableStateOf(false) }
+    var notes by remember { mutableStateOf("") }
 
     val filtered = products.filter {
         searchQuery.isBlank() ||
@@ -93,6 +98,20 @@ fun ProductCatalogScreen(
     val selected = products.filter { (quantities[it.id] ?: 0) > 0 }
     val totalUnits = quantities.values.sum()
 
+    if (showDialog && selected.isNotEmpty()) {
+        Carrito(user, selected, quantities, onQuantities, notes, { notes = it },
+            onContinuar = {
+                onRequestSamples(selected.map { it to (quantities[it.id] ?: 1) }, notes) {
+                    onQuantities(emptyMap())
+                    notes = ""
+                    showDialog = false
+                }
+            },
+            onVolver = { showDialog = false }
+        )
+        return
+    }
+
     Box(modifier = Modifier.fillMaxSize().background(BakeryWarmBackground)) {
         Column(Modifier.fillMaxSize()) {
         BrandHeader(title = "Catálogo de insumos", onBack = onNavigateBack)
@@ -101,6 +120,15 @@ fun ProductCatalogScreen(
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = if (selected.isEmpty()) 24.dp else 120.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
+            item {
+                // Los topes los aplica el servicio de pedidos; si cambian allá, se cambia este texto.
+                Text(
+                    "La primera unidad es gratis. Hasta 10 muestras por producto y un máximo de 30 al mes.",
+                    fontSize = 14.sp, lineHeight = 20.sp, color = MartiniGreen, fontWeight = FontWeight.Medium,
+                    modifier = Modifier.fillMaxWidth().padding(top = 16.dp)
+                        .background(MartiniGreen.copy(alpha = 0.08f), RoundedCornerShape(10.dp)).padding(12.dp)
+                )
+            }
             item {
                     OutlinedTextField(
                         value = searchQuery,
@@ -158,13 +186,16 @@ fun ProductCatalogScreen(
                                     )
                                 }
                                 Spacer(Modifier.width(12.dp))
-                                Icon(Icons.AutoMirrored.Filled.Chat, contentDescription = null, tint = com.example.mastermartini.ui.theme.MartiniGold, modifier = Modifier.size(36.dp))
+                                Image(
+                                    androidx.compose.ui.res.painterResource(com.example.mastermartini.R.drawable.ic_whatsapp), contentDescription = null,
+                                    modifier = Modifier.size(48.dp).background(Color.White, androidx.compose.foundation.shape.CircleShape).padding(8.dp)
+                                )
                             }
                         }
             }
             items(filtered, key = { it.id }) { product ->
                 ProductRow(product, quantities[product.id] ?: 0) { n ->
-                    quantities = quantities + (product.id to n.coerceIn(0, MAX_SAMPLES_PER_PRODUCT))
+                    onQuantities(quantities + (product.id to n.coerceIn(0, MAX_SAMPLES_PER_PRODUCT)))
                 }
             }
         }
@@ -184,42 +215,84 @@ fun ProductCatalogScreen(
                     .padding(vertical = 16.dp),
                 contentAlignment = Alignment.Center
             ) {
-                Text(sampleButtonLabel(totalUnits), color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                Text("Ver carrito ($totalUnits)", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
             }
         }
         StatusBarScrim(Modifier.align(Alignment.TopStart))
     }
 
-    if (showDialog) {
-        var notes by remember { mutableStateOf("") }
-        AlertDialog(
-            onDismissRequest = { showDialog = false },
-            title = { Text(sampleButtonLabel(totalUnits), fontWeight = FontWeight.Bold, color = MartiniGreen) },
-            text = {
-                Column {
-                    selected.forEach { Text("• ${it.name} ×${quantities[it.id]}", fontWeight = FontWeight.Medium, fontSize = 14.sp) }
-                    Spacer(Modifier.height(8.dp))
-                    Text("Despacho a: ${user.businessName} (${user.address})", fontSize = 12.sp, color = TextSecondary)
-                    Spacer(Modifier.height(8.dp))
-                    OutlinedTextField(
-                        value = notes,
-                        onValueChange = { notes = it },
-                        placeholder = { Text("Notas para el asesor técnico…", fontSize = 12.sp) },
-                        modifier = Modifier.fillMaxWidth()
-                    )
+}
+
+@Composable
+private fun Carrito(
+    user: User,
+    selected: List<Product>,
+    quantities: Map<String, Int>,
+    onQuantities: (Map<String, Int>) -> Unit,
+    notes: String,
+    onNotes: (String) -> Unit,
+    onContinuar: () -> Unit,
+    onVolver: () -> Unit
+) {
+    androidx.activity.compose.BackHandler(onBack = onVolver)
+    Box(Modifier.fillMaxSize().background(BakeryWarmBackground)) {
+        Column(Modifier.fillMaxSize().imePadding()) {
+            BrandHeader(title = "Tu carrito", onBack = onVolver)
+            Column(
+                Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Text(
+                    "Tu primera muestra es gratis (1 unidad).",
+                    fontSize = 14.sp, color = MartiniGreen, fontWeight = FontWeight.Medium,
+                    modifier = Modifier.fillMaxWidth()
+                        .background(MartiniGreen.copy(alpha = 0.08f), RoundedCornerShape(10.dp)).padding(12.dp)
+                )
+                selected.forEach { p ->
+                    val n = quantities[p.id] ?: 0
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(12.dp),
+                        colors = CardDefaults.cardColors(containerColor = Color.White),
+                        border = BorderStroke(1.dp, OutlineNeutral)
+                    ) {
+                        Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                            com.example.mastermartini.ui.components.ProductImage(p, Modifier.size(72.dp).clip(RoundedCornerShape(8.dp)).background(Color.White))
+                            Spacer(Modifier.width(12.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text(p.name, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = TextPrimary)
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    IconButton(onClick = { onQuantities(quantities + (p.id to n - 1)) }, enabled = n > 1) {
+                                        Icon(Icons.Default.Remove, contentDescription = "Quitar una muestra de ${p.name}")
+                                    }
+                                    Text("$n", fontWeight = FontWeight.Bold)
+                                    IconButton(onClick = { onQuantities(quantities + (p.id to n + 1)) }, enabled = n < MAX_SAMPLES_PER_PRODUCT) {
+                                        Icon(Icons.Default.Add, contentDescription = "Agregar una muestra de ${p.name}")
+                                    }
+                                    Spacer(Modifier.weight(1f))
+                                    TextButton(onClick = { onQuantities(quantities - p.id) }) { Text("Eliminar", color = Color(0xFFB3261E)) }
+                                }
+                            }
+                        }
+                    }
                 }
-            },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        onRequestSamples(selected.map { it to (quantities[it.id] ?: 1) }, notes) { quantities = emptyMap() }
-                        showDialog = false
-                    },
-                    colors = ButtonDefaults.buttonColors(containerColor = MartiniGreen)
-                ) { Text("Confirmar") }
-            },
-            dismissButton = { TextButton(onClick = { showDialog = false }) { Text("Cancelar") } }
-        )
+                Text("Despacho a: ${user.businessName} (${user.address})", fontSize = 13.sp, color = TextSecondary)
+                OutlinedTextField(
+                    value = notes,
+                    onValueChange = onNotes,
+                    label = { Text("Notas:") },
+                    minLines = 3,
+                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+            Button(
+                onClick = onContinuar,
+                colors = ButtonDefaults.buttonColors(containerColor = MartiniGreen),
+                modifier = Modifier.navigationBarsPadding().padding(16.dp).fillMaxWidth().height(56.dp)
+            ) { Text("Continuar", fontSize = 16.sp, fontWeight = FontWeight.Bold) }
+        }
+        StatusBarScrim(Modifier.align(Alignment.TopStart))
     }
 }
 

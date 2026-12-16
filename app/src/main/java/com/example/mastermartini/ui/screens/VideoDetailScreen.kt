@@ -91,13 +91,12 @@ fun VideoDetailScreen(
     onNavigateBack: () -> Unit,
     onToggleFavorite: () -> Unit,
     onToggleCompleted: () -> Unit,
-    onRequestSample: (Product, notes: String) -> Unit
+    onRequestSample: (Product) -> Unit
 ) {
     val context = LocalContext.current
     var playerVisible by remember { mutableStateOf(false) }
     var readMode by remember { mutableStateOf(false) }
     var videoFailed by remember(lesson.id) { mutableStateOf(false) }
-    var showSampleDialogForProduct by remember { mutableStateOf<Product?>(null) }
 
     Scaffold(
         topBar = {
@@ -365,7 +364,7 @@ fun VideoDetailScreen(
                                 }
                                 Spacer(modifier = Modifier.height(12.dp))
                                 Button(
-                                    onClick = { showSampleDialogForProduct = product },
+                                    onClick = { onRequestSample(product) },
                                     modifier = Modifier.fillMaxWidth(),
                                     shape = RoundedCornerShape(8.dp),
                                     colors = ButtonDefaults.buttonColors(containerColor = MartiniGreen, contentColor = androidx.compose.ui.graphics.Color.White)
@@ -383,80 +382,7 @@ fun VideoDetailScreen(
     }
 
     // Modal de Solicitud de Muestra Gratuita
-    showSampleDialogForProduct?.let { product ->
-        var sampleNotes by remember { mutableStateOf("") }
-        AlertDialog(
-            onDismissRequest = { showSampleDialogForProduct = null },
-            title = {
-                Text(
-                    text = "Solicitar muestra",
-                    fontSize = 18.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = MartiniGreen
-                )
-            },
-            text = {
-                Column {
-                    Text(
-                        text = "Producto: " + product.name,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 14.sp,
-                        color = TextPrimary
-                    )
 
-                    Surface(
-                        color = BakerySurfaceVariant,
-                        shape = RoundedCornerShape(8.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(bottom = 12.dp)
-                    ) {
-                        Column(modifier = Modifier.padding(10.dp)) {
-                            Text(text = "Datos de Envío Confirmados:", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = MartiniGreenDark)
-                            Text(text = "Negocio: ${user.businessName}", fontSize = 12.sp)
-                            Text(text = "Contacto: ${user.name} (${user.phone})", fontSize = 12.sp)
-                            Text(text = "Dirección: ${user.address}", fontSize = 12.sp)
-                        }
-                    }
-
-                    Text(
-                        text = "Comentarios o pruebas a realizar:",
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = TextPrimary
-                    )
-                    Spacer(modifier = Modifier.height(4.dp))
-                    OutlinedTextField(
-                        value = sampleNotes,
-                        onValueChange = { sampleNotes = it },
-                        placeholder = { Text("Ej: Queremos probar estabilidad en tortas de vitrina", fontSize = 12.sp) },
-                        modifier = Modifier.fillMaxWidth(),
-                        maxLines = 3,
-                        shape = RoundedCornerShape(8.dp)
-                    )
-                }
-            },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        onRequestSample(product, sampleNotes)
-                        showSampleDialogForProduct = null
-                    },
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MartiniGreen,
-                        contentColor = Color.White
-                    )
-                ) {
-                    Text("Confirmar Pedido")
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showSampleDialogForProduct = null }) {
-                    Text("Cancelar")
-                }
-            }
-        )
-    }
 
 
 }

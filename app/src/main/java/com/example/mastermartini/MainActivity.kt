@@ -68,6 +68,7 @@ sealed class AppScreen {
     object NewLesson : AppScreen()
     object NewProduct : AppScreen()
     object Postres : AppScreen()
+    object MisPedidos : AppScreen()
 }
 
 class MainActivity : ComponentActivity() {
@@ -203,9 +204,12 @@ fun ClubMasterMartiniApp(backend: BackendRepository) {
             is AppScreen.NewProduct -> currentScreen = AppScreen.Admin
             is AppScreen.EditLesson, is AppScreen.EditProduct -> currentScreen = AppScreen.Admin
             is AppScreen.Postres -> currentScreen = AppScreen.Main
+            is AppScreen.MisPedidos -> currentScreen = AppScreen.Profile
             else -> {}
         }
     }
+
+    var carrito by remember(currentUser?.id) { mutableStateOf(mapOf<String, Int>()) }
 
     MastermartiniTheme(largeText = currentUser?.largeTextEnabled == true) {
         Surface(
@@ -325,6 +329,8 @@ fun ClubMasterMartiniApp(backend: BackendRepository) {
                                         ProductCatalogScreen(
                                             user = user,
                                             products = catalog,
+                                            quantities = carrito,
+                                            onQuantities = { carrito = it },
                                             onRequestSamples = { items, notes, onDone ->
                                                 pedir(user, items.mapNotNull { (p, n) -> p.backendId?.let { it to n } }, notes, onDone)
                                             },
@@ -380,8 +386,10 @@ fun ClubMasterMartiniApp(backend: BackendRepository) {
                                 onNavigateBack = { currentScreen = AppScreen.Main },
                                 onToggleFavorite = { toggleFavorite(detailLesson) },
                                 onToggleCompleted = { toggleCompleted(detailLesson) },
-                                onRequestSample = { product, notes ->
-                                    product.backendId?.let { pedir(user, listOf(it to 1), notes) }
+                                onRequestSample = { product ->
+                                    if ((carrito[product.id] ?: 0) == 0) carrito = carrito + (product.id to 1)
+                                    currentMainTab = 1
+                                    currentScreen = AppScreen.Main
                                 }
                             )
                         }
@@ -395,6 +403,7 @@ fun ClubMasterMartiniApp(backend: BackendRepository) {
                             ProfileScreen(
                                 user = user,
                                 sampleRequests = sampleRequestsState,
+                                onOpenOrders = { currentScreen = AppScreen.MisPedidos },
                                 onUpdateUser = { updated ->
                                     val previous = user
                                     currentUser = updated
@@ -490,6 +499,14 @@ fun ClubMasterMartiniApp(backend: BackendRepository) {
                                 currentScreen = AppScreen.Admin
                             },
                             editar = screen.product
+                        )
+                    }
+
+                    is AppScreen.MisPedidos -> {
+                        com.example.mastermartini.ui.screens.MisPedidosScreen(
+                            backend = backend,
+                            catalogo = catalog,
+                            onBack = { currentScreen = AppScreen.Profile }
                         )
                     }
 
