@@ -1,6 +1,23 @@
 package com.example.mastermartini.ui.screens
 
 import android.widget.Toast
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
+import com.example.mastermartini.R
+import com.example.mastermartini.ui.components.BrandLogo
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.foundation.background
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -22,6 +39,7 @@ import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Category
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.PlayCircle
 import androidx.compose.material.icons.filled.Inventory2
@@ -33,8 +51,6 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -80,6 +96,8 @@ fun AdminScreen(
     onTabChange: (Int) -> Unit,
     onNewLesson: () -> Unit,
     onNewProduct: () -> Unit,
+    onEditLesson: (Lesson) -> Unit,
+    onEditProduct: (Product) -> Unit,
     onLessonsChanged: () -> Unit,
     onProductsChanged: () -> Unit,
     onLogout: () -> Unit
@@ -109,27 +127,24 @@ fun AdminScreen(
         }
     }
 
+    BackHandler(enabled = tab != -1) { onTabChange(-1) }
+
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = { Text("Master Martini · Administración", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = Color.White) },
+            if (tab != -1) TopAppBar(
+                navigationIcon = {
+                    if (tab != -1) IconButton(onClick = { onTabChange(-1) }) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Volver al menú", tint = Color.White)
+                    }
+                },
+                title = { Text(listOf("Pedidos", "Lecciones", "Productos").getOrElse(tab) { "Master Martini · Administración" }, fontSize = 17.sp, fontWeight = FontWeight.Bold, color = Color.White) },
                 actions = {
                     if (tab == 0) IconButton(onClick = { scope.launch { reload() } }) {
                         Icon(Icons.Default.Refresh, contentDescription = "Actualizar pedidos", tint = Color.White)
                     }
-                    IconButton(onClick = onLogout) {
-                        Icon(Icons.AutoMirrored.Filled.Logout, contentDescription = "Cerrar sesión", tint = Color.White)
-                    }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = MartiniGreen)
             )
-        },
-        bottomBar = {
-            NavigationBar {
-                NavigationBarItem(selected = tab == 0, onClick = { onTabChange(0) }, icon = { Icon(Icons.Default.Inventory2, null) }, label = { Text("Pedidos") })
-                NavigationBarItem(selected = tab == 1, onClick = { onTabChange(1) }, icon = { Icon(Icons.Default.PlayCircle, null) }, label = { Text("Lecciones") })
-                NavigationBarItem(selected = tab == 2, onClick = { onTabChange(2) }, icon = { Icon(Icons.Default.Category, null) }, label = { Text("Productos") })
-            }
         }
     ) { padding ->
         orders.find { it.pedido.id == detalleId }?.let { o ->
@@ -183,8 +198,10 @@ fun AdminScreen(
                 dismissButton = { TextButton(onClick = { lessonToDelete = null }) { Text("Cancelar") } }
             )
         }
-        Column(Modifier.fillMaxSize().padding(padding).background(BakeryWarmBackground)) {
-            if (tab == 0) {
+        Column(Modifier.fillMaxSize().padding(bottom = padding.calculateBottomPadding(), top = if (tab == -1) 0.dp else padding.calculateTopPadding()).background(BakeryWarmBackground)) {
+            if (tab == -1) {
+                AdminMenu(orders, !loading && error == null, lessons.count { it.hasVideo }, products.size, onTabChange, { detalleId = it }, onLogout)
+            } else if (tab == 0) {
                 if (error != null) Text(error!!, color = Color(0xFFB3261E), modifier = Modifier.padding(16.dp))
                 else if (!loading && orders.isEmpty()) Text("Todavía no hay pedidos.", color = TextSecondary, modifier = Modifier.padding(16.dp))
                 LazyColumn(contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -207,6 +224,9 @@ fun AdminScreen(
                                     Text(l.title, fontWeight = FontWeight.Bold, color = TextPrimary)
                                     val video = if (l.hasVideo) "Con video ${l.durationFormatted}".trim() else "Sin video"
                                     Text(video + " · " + (if (l.hasRecipe) "con receta" else "sin receta"), fontSize = 12.sp, color = TextSecondary)
+                                }
+                                IconButton(onClick = { onEditLesson(l) }) {
+                                    Icon(Icons.Default.Edit, contentDescription = "Editar lección ${l.title}", tint = MartiniGreen)
                                 }
                                 IconButton(onClick = { lessonToDelete = l }) {
                                     Icon(Icons.Default.Delete, contentDescription = "Eliminar lección ${l.title}", tint = Color(0xFFB3261E))
@@ -232,10 +252,95 @@ fun AdminScreen(
                                     Text(p.name, fontWeight = FontWeight.Bold, color = TextPrimary)
                                     Text(p.description, fontSize = 12.sp, color = TextSecondary, maxLines = 2, overflow = TextOverflow.Ellipsis)
                                 }
+                                IconButton(onClick = { onEditProduct(p) }) {
+                                    Icon(Icons.Default.Edit, contentDescription = "Editar producto ${p.name}", tint = MartiniGreen)
+                                }
                                 IconButton(onClick = { productToDelete = p }) {
                                     Icon(Icons.Default.Delete, contentDescription = "Eliminar producto ${p.name}", tint = Color(0xFFB3261E))
                                 }
                             }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun AdminMenu(
+    orders: List<AdminOrder>,
+    cargado: Boolean,
+    videos: Int,
+    productos: Int,
+    onTabChange: (Int) -> Unit,
+    onOpenOrder: (Long) -> Unit,
+    onLogout: () -> Unit
+) {
+    class Bloque(val nombre: String, val dato: String, val icono: ImageVector, val onClick: () -> Unit)
+    val bloques = listOf(
+        Bloque("Pedidos", if (cargado) "${orders.size} en total" else "", Icons.Default.Inventory2) { onTabChange(0) },
+        Bloque("Lecciones", "$videos videos", Icons.Default.PlayCircle) { onTabChange(1) },
+        Bloque("Productos", "$productos activos", Icons.Default.Category) { onTabChange(2) },
+        Bloque("Cerrar sesión", "", Icons.AutoMirrored.Filled.Logout, onLogout)
+    )
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+        Box(Modifier.fillMaxWidth().height(250.dp).background(MartiniGreen).clipToBounds()) {
+            Image(
+                painterResource(R.drawable.admin_hero), contentDescription = null,
+                contentScale = ContentScale.Crop, modifier = Modifier.matchParentSize()
+            )
+            Box(Modifier.matchParentSize().background(Brush.verticalGradient(0f to Color.Black.copy(alpha = 0.6f), 0.5f to Color.Black.copy(alpha = 0.25f), 1f to MartiniGreen)))
+            BrandLogo(width = 110.dp, modifier = Modifier.align(Alignment.TopStart).statusBarsPadding().padding(start = 20.dp, top = 10.dp))
+            Column(Modifier.align(Alignment.BottomStart).padding(20.dp)) {
+                Text("Hola, Admin", fontSize = 28.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
+                Text(SimpleDateFormat("EEEE d 'de' MMMM", Locale("es", "CL")).format(Date()), fontSize = 14.sp, color = MartiniGold, fontWeight = FontWeight.Bold)
+            }
+        }
+        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            if (cargado) {
+                val pendientes = orders.filter { it.pedido.estado == "PENDIENTE" }
+                Card(
+                    onClick = { onTabChange(0) },
+                    colors = CardDefaults.cardColors(containerColor = if (pendientes.isEmpty()) BakerySurface else MartiniGold, contentColor = MartiniGreenDark),
+                    shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(Modifier.padding(16.dp)) {
+                        if (pendientes.isEmpty()) Text("Todo al día", fontWeight = FontWeight.Bold)
+                        else {
+                            Text(if (pendientes.size == 1) "1 pedido pendiente" else "${pendientes.size} pedidos pendientes", fontWeight = FontWeight.ExtraBold, fontSize = 17.sp)
+                        }
+                    }
+                }
+            }
+            bloques.chunked(2).forEach { fila ->
+                Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                    fila.forEach { b ->
+                        Card(
+                            onClick = b.onClick,
+                            colors = CardDefaults.cardColors(containerColor = BakerySurface, contentColor = MartiniGreenDark),
+                            elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+                            shape = RoundedCornerShape(16.dp),
+                            modifier = Modifier.weight(1f).heightIn(min = 132.dp)
+                        ) {
+                            Column(Modifier.padding(16.dp)) {
+                                Icon(b.icono, contentDescription = null, modifier = Modifier.size(36.dp), tint = MartiniGreen)
+                                Spacer(Modifier.height(12.dp))
+                                Text(b.nombre, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                                if (b.dato.isNotEmpty()) Text(b.dato, fontSize = 13.sp, color = TextSecondary)
+                            }
+                        }
+                    }
+                }
+            }
+            if (cargado && orders.isNotEmpty()) {
+                Text("Últimos pedidos", fontWeight = FontWeight.Bold, color = MartiniGreenDark, modifier = Modifier.padding(top = 8.dp))
+                orders.take(3).forEach { o ->
+                    Card(onClick = { onOpenOrder(o.pedido.id) }, colors = CardDefaults.cardColors(containerColor = BakerySurface), shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth()) {
+                        Row(Modifier.heightIn(min = 56.dp).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Text("#${o.pedido.id}  ${o.negocio}", color = TextPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                            Text(estadoLegible(o.pedido.estado), fontSize = 13.sp, fontWeight = FontWeight.Bold, color = MartiniGreen)
                         }
                     }
                 }

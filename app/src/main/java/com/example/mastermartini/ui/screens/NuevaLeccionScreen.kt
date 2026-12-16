@@ -56,7 +56,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.mastermartini.data.model.BusinessType
+import com.example.mastermartini.data.model.Lesson
 import com.example.mastermartini.data.model.Product
+import androidx.compose.runtime.toMutableStateList
 import com.example.mastermartini.data.remote.LeccionRequest
 import com.example.mastermartini.data.remote.RecetaDto
 import com.example.mastermartini.data.repository.BackendRepository
@@ -85,19 +87,20 @@ fun NuevaLeccionScreen(
     products: List<Product>,
     categoriasExistentes: List<String>,
     onBack: () -> Unit,
-    onPublished: () -> Unit
+    onPublished: () -> Unit,
+    editar: Lesson? = null
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var titulo by remember { mutableStateOf("") }
-    var descripcion by remember { mutableStateOf("") }
-    var categoria by remember { mutableStateOf("") }
-    var chef by remember { mutableStateOf("") }
-    var dificultad by remember { mutableStateOf("Básico") }
-    val paraQuien = remember { mutableStateListOf<BusinessType>() }
-    val insumos = remember { mutableStateListOf<Long>() }
-    val ingredientes = remember { mutableStateListOf("") }
-    val pasos = remember { mutableStateListOf("") }
+    var titulo by remember { mutableStateOf(editar?.title.orEmpty()) }
+    var descripcion by remember { mutableStateOf(editar?.description.orEmpty()) }
+    var categoria by remember { mutableStateOf(editar?.category.orEmpty()) }
+    var chef by remember { mutableStateOf(editar?.chefName.orEmpty()) }
+    var dificultad by remember { mutableStateOf(editar?.difficulty ?: "Básico") }
+    val paraQuien = remember { mutableStateListOf<BusinessType>().apply { addAll(editar?.recommendedFor.orEmpty()) } }
+    val insumos = remember { mutableStateListOf<Long>().apply { addAll(editar?.productsUsed.orEmpty().mapNotNull { it.backendId }) } }
+    val ingredientes = remember { (editar?.recipe?.ingredients.orEmpty() + "").toMutableStateList() }
+    val pasos = remember { (editar?.recipe?.steps.orEmpty() + "").toMutableStateList() }
     var video by remember { mutableStateOf<Uri?>(null) }
     var estado by remember { mutableStateOf<Publicacion>(Publicacion.Libre) }
     var error by remember { mutableStateOf<String?>(null) }
@@ -116,8 +119,14 @@ fun NuevaLeccionScreen(
 
     fun publicar() {
         val uri = video
-        error = FormValidators.lesson(titulo, descripcion, categoria, chef, paraQuien.isNotEmpty(), uri != null)
-        if (error != null || uri == null) return
+        error = FormValidators.lesson(titulo, descripcion, categoria, chef, paraQuien.isNotEmpty(), uri != null || editar != null)
+        if (error == null && editar != null) {
+            // El backend exige receta completa: se revisa antes para no guardar la lección a medias
+            val hayIngredientes = ingredientes.any { it.isNotBlank() }
+            val hayPasos = pasos.any { it.isNotBlank() }
+            if ((editar.hasRecipe || hayIngredientes || hayPasos) && !(hayIngredientes && hayPasos)) error = "La receta necesita al menos un ingrediente y un paso."
+        }
+        if (error != null) return
         scope.launch {
             estado = Publicacion.Subiendo("Creando lección…", null)
             val lineas = { t: List<String> -> t.map { it.trim() }.filter { it.isNotEmpty() } }
@@ -126,15 +135,21 @@ fun NuevaLeccionScreen(
                 titulo.trim(), descripcion.trim(), categoria.trim(), chef.trim(), dificultad,
                 paraQuien.map { it.name }, insumos.toList()
             )
-            backend.createLesson(req, receta)
-                .onSuccess { id -> subir(id, uri) }
+            val id = editar?.backendId
+            if (id != null) {
+                estado = Publicacion.Subiendo("Guardando…", null)
+                backend.updateLesson(id, req, receta)
+                    .onSuccess { onPublished() }
+                    .onFailure { error = it.message; estado = Publicacion.Libre }
+            } else if (uri != null) backend.createLesson(req, receta)
+                .onSuccess { nueva -> subir(nueva, uri) }
                 .onFailure { error = it.message; estado = Publicacion.Libre }
         }
     }
 
     Scaffold(topBar = {
         TopAppBar(
-            title = { Text("Nueva lección", color = Color.White, fontWeight = FontWeight.Bold) },
+            title = { Text(if (editar != null) "Editar lección" else "Nueva lección", color = Color.White, fontWeight = FontWeight.Bold) },
             navigationIcon = {
                 IconButton(onClick = onBack, enabled = estado !is Publicacion.Subiendo) {
                     Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Volver", tint = Color.White)
@@ -181,10 +196,12 @@ fun NuevaLeccionScreen(
             ListaAutomatica("Ingredientes", "Ingrediente", ingredientes, !bloqueado)
             ListaAutomatica("Preparación", "Paso", pasos, !bloqueado)
 
+            if (editar == null) {
             OutlinedButton(onClick = { picker.launch("video/*") }, enabled = !bloqueado, modifier = Modifier.fillMaxWidth().height(52.dp)) {
                 Text(if (video == null) "Elegir video" else "Video elegido")
             }
             Text("Solo MP4.", fontSize = 12.sp, color = TextSecondary)
+            }
 
             error?.let { Text(it, color = Color(0xFFB3261E)) }
 
@@ -193,7 +210,7 @@ fun NuevaLeccionScreen(
                     onClick = ::publicar,
                     colors = ButtonDefaults.buttonColors(containerColor = MartiniGold, contentColor = MartiniGreenDark),
                     modifier = Modifier.fillMaxWidth().height(56.dp)
-                ) { Text("Publicar lección", fontWeight = FontWeight.ExtraBold) }
+                ) { Text(if (editar != null) "Guardar cambios" else "Publicar lección", fontWeight = FontWeight.ExtraBold) }
                 is Publicacion.Subiendo -> Column {
                     Text(e.paso, fontWeight = FontWeight.Bold, color = MartiniGreenDark)
                     Spacer(Modifier.height(6.dp))

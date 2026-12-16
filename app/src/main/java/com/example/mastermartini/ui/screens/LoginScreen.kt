@@ -78,7 +78,8 @@ fun LoginScreen(
     onNavigateToRegister: () -> Unit,
     errorMessage: String? = null,
     adminMode: Boolean = false,
-    onToggleAdminMode: () -> Unit = {}
+    onToggleAdminMode: () -> Unit = {},
+    onForgotPassword: () -> Unit = {}
 ) {
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
@@ -206,7 +207,10 @@ fun LoginScreen(
                 colors = fieldColors(),
                 modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)
             )
-            Spacer(Modifier.height(24.dp))
+            TextButton(onClick = onForgotPassword, modifier = Modifier.align(Alignment.End).heightIn(min = 48.dp)) {
+                Text("¿Olvidaste tu contraseña?", color = MartiniGold, style = MaterialTheme.typography.bodyMedium)
+            }
+            Spacer(Modifier.height(8.dp))
 
             Button(
                 onClick = {

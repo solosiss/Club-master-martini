@@ -5,6 +5,8 @@ import com.example.mastermartini.BuildConfig
 import android.net.Uri
 import com.example.mastermartini.data.remote.LeccionRequest
 import com.example.mastermartini.data.remote.RecetaDto
+import com.example.mastermartini.data.remote.RecuperarRequest
+import com.example.mastermartini.data.remote.RestablecerRequest
 import com.example.mastermartini.data.remote.UriRequestBody
 import okhttp3.MediaType.Companion.toMediaType
 import com.example.mastermartini.data.remote.NegocioDto
@@ -179,6 +181,11 @@ class BackendRepository(
         return Result.success(leccion.id)
     }
 
+    suspend fun updateLesson(id: Long, req: LeccionRequest, receta: RecetaDto?): Result<Unit> = api.call {
+        api.catalogo.actualizarLeccion(id, req)
+        if (receta != null) api.catalogo.guardarReceta(id, receta)
+    }
+
     suspend fun uploadVideo(leccionId: Long, uri: Uri, thumbnail: ByteArray?, onProgress: (Float) -> Unit): Result<VideoDto> {
         val resolver = appContext.contentResolver
         val body = UriRequestBody(resolver, uri, "video/mp4".toMediaType()) { sent, total ->
@@ -210,9 +217,25 @@ class BackendRepository(
     suspend fun createProduct(name: String, description: String): Result<Product> =
         api.call { api.catalogo.crearInsumo(InsumoRequest(name.trim(), description.trim())).toProduct() }
 
+    /** El PUT del catálogo reemplaza también la imagen, así que se relee antes para no borrarla. */
+    suspend fun updateProduct(insumoId: Long, name: String, description: String): Result<Unit> = api.call {
+        val actual = api.catalogo.obtenerInsumo(insumoId)
+        api.catalogo.actualizarInsumo(insumoId, InsumoRequest(name.trim(), description.trim(), actual.imagenRecurso, actual.imagenMediaId))
+    }
+
     /** El servidor no lo borra de la base: lo marca inactivo y deja de aparecer en el catálogo y en las lecciones. */
     suspend fun deleteProduct(insumoId: Long): Result<Unit> = api.call {
         val r = api.catalogo.borrarInsumo(insumoId)
+        if (!r.isSuccessful) throw HttpException(r)
+    }
+
+    suspend fun requestPasswordReset(email: String): Result<Unit> = api.call {
+        api.usuarios.recuperar(RecuperarRequest(email.trim()))
+        Unit
+    }
+
+    suspend fun resetPassword(email: String, code: String, newPassword: String): Result<Unit> = api.call {
+        val r = api.usuarios.restablecer(RestablecerRequest(email.trim(), code.trim(), newPassword))
         if (!r.isSuccessful) throw HttpException(r)
     }
 

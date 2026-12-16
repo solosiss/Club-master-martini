@@ -35,6 +35,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.mastermartini.data.model.Product
 import com.example.mastermartini.data.repository.BackendRepository
 import com.example.mastermartini.ui.theme.BakeryWarmBackground
 import com.example.mastermartini.ui.theme.MartiniGold
@@ -51,23 +52,25 @@ fun NuevoProductoScreen(
     backend: BackendRepository,
     existingNames: List<String>,
     onBack: () -> Unit,
-    onCreated: () -> Unit
+    onCreated: () -> Unit,
+    editar: Product? = null
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var nombre by remember { mutableStateOf("") }
-    var descripcion by remember { mutableStateOf("") }
+    var nombre by remember { mutableStateOf(editar?.name.orEmpty()) }
+    var descripcion by remember { mutableStateOf(editar?.description.orEmpty()) }
     var error by remember { mutableStateOf<String?>(null) }
     var guardando by remember { mutableStateOf(false) }
 
     fun guardar() {
-        error = FormValidators.product(nombre, descripcion, existingNames)
+        error = FormValidators.product(nombre, descripcion, existingNames - setOfNotNull(editar?.name))
         if (error != null) return
         scope.launch {
             guardando = true
-            backend.createProduct(nombre, descripcion)
+            val id = editar?.backendId
+            (if (id != null) backend.updateProduct(id, nombre, descripcion) else backend.createProduct(nombre, descripcion))
                 .onSuccess {
-                    Toast.makeText(context, "Producto creado", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, if (editar != null) "Cambios guardados" else "Producto creado", Toast.LENGTH_SHORT).show()
                     onCreated()
                 }
                 .onFailure {
@@ -79,7 +82,7 @@ fun NuevoProductoScreen(
 
     Scaffold(topBar = {
         TopAppBar(
-            title = { Text("Nuevo producto", color = Color.White, fontWeight = FontWeight.Bold) },
+            title = { Text(if (editar != null) "Editar producto" else "Nuevo producto", color = Color.White, fontWeight = FontWeight.Bold) },
             navigationIcon = {
                 IconButton(onClick = onBack, enabled = !guardando) {
                     Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Volver", tint = Color.White)
@@ -121,7 +124,7 @@ fun NuevoProductoScreen(
                 enabled = !guardando,
                 colors = ButtonDefaults.buttonColors(containerColor = MartiniGold, contentColor = MartiniGreenDark),
                 modifier = Modifier.fillMaxWidth().height(56.dp)
-            ) { Text(if (guardando) "Guardando…" else "Crear producto", fontWeight = FontWeight.ExtraBold) }
+            ) { Text(if (guardando) "Guardando…" else if (editar != null) "Guardar cambios" else "Crear producto", fontWeight = FontWeight.ExtraBold) }
         }
     }
 }

@@ -121,6 +121,44 @@ class BackendRepositoryTest {
     }
 
     @Test
+    fun editarProducto_conservaLaFotoQueYaTenia() {
+        val json = """{"id":3,"clave":"bravo","nombre":"Bravo","descripcion":"Vieja","imagenRecurso":"prod_bravo_crem","imagenMediaId":99}"""
+        server.enqueue(MockResponse().setBody(json))
+        server.enqueue(MockResponse().setBody(json))
+
+        val r = runBlocking { repo.updateProduct(3, " Bravo ", " Descripción nueva ") }
+
+        assertTrue(r.isSuccess)
+        assertEquals("GET /catalogo/insumos/3", server.takeRequest().let { "${it.method} ${it.path}" })
+        val put = server.takeRequest()
+        assertEquals("PUT /catalogo/insumos/3", "${put.method} ${put.path}")
+        assertEquals("""{"nombre":"Bravo","descripcion":"Descripción nueva","imagenRecurso":"prod_bravo_crem","imagenMediaId":99}""", put.body.readUtf8())
+    }
+
+    @Test
+    fun editarLeccion_guardaDatosYReceta() {
+        server.enqueue(MockResponse().setBody(leccionJson(4)))
+        server.enqueue(MockResponse().setBody("""{"ingredientes":["harina"],"pasos":["mezclar"]}"""))
+
+        val r = runBlocking { repo.updateLesson(4, pedido, RecetaDto(listOf("harina"), listOf("mezclar"))) }
+
+        assertTrue(r.isSuccess)
+        assertEquals(listOf("PUT /catalogo/lecciones/4", "PUT /catalogo/lecciones/4/receta"), llamadas(2))
+    }
+
+    @Test
+    fun restablecerClave_conCodigoMalo_devuelveElMensajeDelServidor() {
+        server.enqueue(MockResponse().setResponseCode(400).setBody("""{"codigo":"CODIGO_INVALIDO","mensaje":"El código no es válido o ya venció."}"""))
+
+        val r = runBlocking { repo.resetPassword(" a@b.cl ", "000000", "nueva123") }
+
+        assertEquals("El código no es válido o ya venció.", r.exceptionOrNull()?.message)
+        val pedido = server.takeRequest()
+        assertEquals("POST /usuarios/auth/restablecer", "${pedido.method} ${pedido.path}")
+        assertEquals("""{"email":"a@b.cl","codigo":"000000","nuevaPassword":"nueva123"}""", pedido.body.readUtf8())
+    }
+
+    @Test
     fun cargarLecciones_siFallaLaListaDeVideos_lasLeccionesSeVenSinVideo() {
         server.enqueue(MockResponse().setResponseCode(500))
         server.enqueue(MockResponse().setResponseCode(200).setBody("[" + leccionJson(1) + "]"))

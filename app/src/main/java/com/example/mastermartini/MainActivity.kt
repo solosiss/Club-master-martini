@@ -29,6 +29,7 @@ import com.example.mastermartini.data.repository.BackendRepository
 import com.example.mastermartini.ui.components.rememberAnimationsEnabled
 import com.example.mastermartini.ui.screens.HomeScreen
 import com.example.mastermartini.ui.screens.AdminScreen
+import com.example.mastermartini.ui.screens.RecuperarScreen
 import com.example.mastermartini.ui.screens.LoginScreen
 import com.example.mastermartini.ui.screens.NuevaLeccionScreen
 import com.example.mastermartini.ui.screens.NuevoProductoScreen
@@ -57,6 +58,9 @@ sealed class AppScreen {
     data class VideoDetail(val lesson: Lesson) : AppScreen()
     object Profile : AppScreen()
     object Admin : AppScreen()
+    object Recuperar : AppScreen()
+    data class EditLesson(val lesson: Lesson) : AppScreen()
+    data class EditProduct(val product: Product) : AppScreen()
     object NewLesson : AppScreen()
     object NewProduct : AppScreen()
     object Postres : AppScreen()
@@ -86,7 +90,7 @@ fun ClubMasterMartiniApp(backend: BackendRepository) {
     var currentMainTab by remember { mutableIntStateOf(0) }
     var loginError by remember { mutableStateOf<String?>(null) }
     var adminLogin by remember { mutableStateOf(false) }
-    var adminTab by remember { mutableIntStateOf(0) }
+    var adminTab by remember { mutableIntStateOf(-1) }
 
     var lessons by remember { mutableStateOf<List<Lesson>>(emptyList()) }
     var catalog by remember { mutableStateOf<List<Product>>(emptyList()) }
@@ -157,9 +161,10 @@ fun ClubMasterMartiniApp(backend: BackendRepository) {
             is AppScreen.Main -> currentMainTab = 0
             is AppScreen.VideoDetail -> currentScreen = AppScreen.Main
             is AppScreen.Profile -> currentScreen = AppScreen.Main
-            is AppScreen.Register -> currentScreen = AppScreen.Login
+            is AppScreen.Register, is AppScreen.Recuperar -> currentScreen = AppScreen.Login
             is AppScreen.NewLesson -> currentScreen = AppScreen.Admin
             is AppScreen.NewProduct -> currentScreen = AppScreen.Admin
+            is AppScreen.EditLesson, is AppScreen.EditProduct -> currentScreen = AppScreen.Admin
             is AppScreen.Postres -> currentScreen = AppScreen.Main
             else -> {}
         }
@@ -203,8 +208,13 @@ fun ClubMasterMartiniApp(backend: BackendRepository) {
                             },
                             errorMessage = loginError,
                             adminMode = adminLogin,
-                            onToggleAdminMode = { adminLogin = !adminLogin; loginError = null }
+                            onToggleAdminMode = { adminLogin = !adminLogin; loginError = null },
+                            onForgotPassword = { loginError = null; currentScreen = AppScreen.Recuperar }
                         )
+                    }
+
+                    is AppScreen.Recuperar -> {
+                        RecuperarScreen(backend = backend, onBack = { currentScreen = AppScreen.Login })
                     }
 
                     is AppScreen.Register -> {
@@ -392,6 +402,15 @@ fun ClubMasterMartiniApp(backend: BackendRepository) {
                             backend = backend,
                             lessons = lessons,
                             products = catalog,
+                            onEditLesson = { l ->
+                                // La lista no trae la receta: se pide el detalle antes de abrir el editor
+                                scope.launch {
+                                    backend.loadLessonDetail(l.backendId ?: return@launch)
+                                        .onSuccess { currentScreen = AppScreen.EditLesson(it) }
+                                        .onFailure { android.widget.Toast.makeText(context, it.message ?: "No se pudo abrir la lección", android.widget.Toast.LENGTH_LONG).show() }
+                                }
+                            },
+                            onEditProduct = { currentScreen = AppScreen.EditProduct(it) },
                             tab = adminTab,
                             onTabChange = { adminTab = it },
                             onNewLesson = { currentScreen = AppScreen.NewLesson },
@@ -404,7 +423,7 @@ fun ClubMasterMartiniApp(backend: BackendRepository) {
                                 lessons = emptyList()
                                 catalog = emptyList()
                                 adminLogin = false
-                                adminTab = 0
+                                adminTab = -1
                                 currentScreen = AppScreen.Login
                             }
                         )
@@ -420,6 +439,33 @@ fun ClubMasterMartiniApp(backend: BackendRepository) {
                                 scope.launch { backend.loadLessons().onSuccess { lessons = it } }
                                 currentScreen = AppScreen.Admin
                             }
+                        )
+                    }
+
+                    is AppScreen.EditLesson -> {
+                        NuevaLeccionScreen(
+                            backend = backend,
+                            products = catalog,
+                            categoriasExistentes = lessons.map { it.category }.distinct(),
+                            onBack = { currentScreen = AppScreen.Admin },
+                            onPublished = {
+                                scope.launch { backend.loadLessons().onSuccess { lessons = it } }
+                                currentScreen = AppScreen.Admin
+                            },
+                            editar = screen.lesson
+                        )
+                    }
+
+                    is AppScreen.EditProduct -> {
+                        NuevoProductoScreen(
+                            backend = backend,
+                            existingNames = catalog.map { it.name },
+                            onBack = { currentScreen = AppScreen.Admin },
+                            onCreated = {
+                                scope.launch { backend.loadProducts().onSuccess { catalog = it } }
+                                currentScreen = AppScreen.Admin
+                            },
+                            editar = screen.product
                         )
                     }
 
