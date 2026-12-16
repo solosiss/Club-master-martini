@@ -107,10 +107,6 @@ fun PagoDialog(unidades: Int, ocupado: Boolean, onPagar: (metodo: String) -> Uni
                     colors = ButtonDefaults.buttonColors(containerColor = MartiniGold, contentColor = MartiniGreenDark),
                     modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)
                 ) { Text(if (ocupado) "Procesando…" else "Pagar $0", fontWeight = FontWeight.ExtraBold) }
-                Text(
-                    "Modo demostración: no se hace ningún cobro. No ingreses una tarjeta real.",
-                    style = MaterialTheme.typography.bodySmall, color = TextSecondary
-                )
             }
         }
     }
