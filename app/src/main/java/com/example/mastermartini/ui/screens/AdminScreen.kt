@@ -2,6 +2,10 @@ package com.example.mastermartini.ui.screens
 
 import android.widget.Toast
 import androidx.compose.foundation.background
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -56,7 +60,6 @@ import com.example.mastermartini.data.model.Lesson
 import com.example.mastermartini.data.model.Product
 import com.example.mastermartini.data.repository.AdminOrder
 import com.example.mastermartini.data.repository.BackendRepository
-import com.example.mastermartini.data.repository.OrderAction
 import com.example.mastermartini.ui.theme.BakeryWarmBackground
 import com.example.mastermartini.ui.theme.BakerySurface
 import com.example.mastermartini.ui.theme.MartiniGold
@@ -88,6 +91,7 @@ fun AdminScreen(
     var error by remember { mutableStateOf<String?>(null) }
     var lessonToDelete by remember { mutableStateOf<Lesson?>(null) }
     var productToDelete by remember { mutableStateOf<Product?>(null) }
+    var detalleId by remember { mutableStateOf<Long?>(null) }
 
     suspend fun reload() {
         loading = true
@@ -96,9 +100,9 @@ fun AdminScreen(
     }
     LaunchedEffect(Unit) { reload() }
 
-    fun act(id: Long, action: OrderAction) {
+    fun act(id: Long, estado: String) {
         scope.launch {
-            backend.changeOrder(id, action).onFailure {
+            backend.changeOrder(id, estado).onFailure {
                 Toast.makeText(context, it.message ?: "No se pudo cambiar el pedido", Toast.LENGTH_LONG).show()
             }
             reload()
@@ -128,6 +132,9 @@ fun AdminScreen(
             }
         }
     ) { padding ->
+        orders.find { it.pedido.id == detalleId }?.let { o ->
+            OrderDetail(o, onDismiss = { detalleId = null }) { estado -> detalleId = null; act(o.pedido.id, estado) }
+        }
         productToDelete?.let { p ->
             AlertDialog(
                 onDismissRequest = { productToDelete = null },
@@ -181,7 +188,7 @@ fun AdminScreen(
                 if (error != null) Text(error!!, color = Color(0xFFB3261E), modifier = Modifier.padding(16.dp))
                 else if (!loading && orders.isEmpty()) Text("Todavía no hay pedidos.", color = TextSecondary, modifier = Modifier.padding(16.dp))
                 LazyColumn(contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    items(orders, key = { it.pedido.id }) { OrderCard(it, ::act) }
+                    items(orders, key = { it.pedido.id }) { o -> OrderCard(o) { detalleId = o.pedido.id } }
                 }
             } else if (tab == 1) {
                 Button(
@@ -239,17 +246,18 @@ fun AdminScreen(
 
 private fun estadoLegible(estado: String) = when (estado) {
     "PENDIENTE" -> "Pendiente"
-    "APROBADO" -> "Aprobado"
+    "APROBADO" -> "En preparación"
     "RECHAZADO" -> "Rechazado"
-    "DESPACHADO" -> "Despachado"
+    "DESPACHADO" -> "En tránsito"
+    "ENTREGADO" -> "Entregado"
     "CANCELADO" -> "Cancelado"
     else -> estado
 }
 
 @Composable
-private fun OrderCard(order: AdminOrder, act: (Long, OrderAction) -> Unit) {
+private fun OrderCard(order: AdminOrder, onClick: () -> Unit) {
     val p = order.pedido
-    Card(colors = CardDefaults.cardColors(containerColor = BakerySurface), shape = RoundedCornerShape(10.dp), modifier = Modifier.fillMaxWidth()) {
+    Card(onClick = onClick, colors = CardDefaults.cardColors(containerColor = BakerySurface), shape = RoundedCornerShape(10.dp), modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(14.dp)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Text("Pedido #${p.id} · ${order.negocio}", fontWeight = FontWeight.Bold, color = MartiniGreenDark, modifier = Modifier.weight(1f))
@@ -258,17 +266,50 @@ private fun OrderCard(order: AdminOrder, act: (Long, OrderAction) -> Unit) {
             Text(p.creadoEn.take(10) + " · " + p.direccionEnvio, fontSize = 12.sp, color = TextSecondary)
             Spacer(Modifier.height(6.dp))
             p.items.forEach { Text("• ${it.insumoNombre} × ${it.cantidad}", color = TextPrimary, fontSize = 14.sp) }
-            if (p.notas.isNotBlank()) Text("Notas: ${p.notas}", fontSize = 12.sp, color = TextSecondary, modifier = Modifier.padding(top = 4.dp))
-            when (p.estado) {
-                "PENDIENTE" -> Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(onClick = { act(p.id, OrderAction.APROBAR) }, colors = ButtonDefaults.buttonColors(containerColor = MartiniGreen)) { Text("Aprobar") }
-                    OutlinedButton(onClick = { act(p.id, OrderAction.RECHAZAR) }) { Text("Rechazar") }
+            Text("Ver detalle", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = MartiniGreen, modifier = Modifier.padding(top = 10.dp))
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun OrderDetail(order: AdminOrder, onDismiss: () -> Unit, act: (String) -> Unit) {
+    val p = order.pedido
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = BakerySurface) {
+        Column(Modifier.verticalScroll(rememberScrollState()).padding(start = 20.dp, end = 20.dp, bottom = 28.dp)) {
+            Text("Pedido #${p.id}", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = MartiniGreenDark)
+            Text(estadoLegible(p.estado) + " · " + p.creadoEn.take(10), color = TextSecondary)
+
+            @Composable fun seccion(titulo: String) =
+                Text(titulo, fontWeight = FontWeight.Bold, color = MartiniGreenDark, modifier = Modifier.padding(top = 18.dp, bottom = 4.dp))
+            @Composable fun dato(nombre: String, valor: String) {
+                if (valor.isNotBlank()) Text("$nombre: $valor", color = TextPrimary, fontSize = 14.sp)
+            }
+
+            seccion("Muestras solicitadas")
+            p.items.forEach { Text("• ${it.insumoNombre} × ${it.cantidad}", color = TextPrimary, fontSize = 14.sp) }
+            seccion("Envío")
+            dato("Dirección", p.direccionEnvio)
+            dato("Notas", p.notas)
+            seccion("Negocio")
+            dato("Nombre", order.negocio)
+            order.datos?.let { n ->
+                dato("RUT", n.rut)
+                dato("Rubro", com.example.mastermartini.data.model.BusinessType.entries.find { it.name == n.rubro }?.displayName ?: n.rubro)
+                dato("Dirección", n.direccion)
+                dato("Teléfono", n.telefono)
+                dato("Empleados", n.numEmpleados.toString())
+                dato("Verificado", if (n.verificado) "Sí" else "No")
+            }
+
+            val estados = listOf("PENDIENTE", "APROBADO", "DESPACHADO", "ENTREGADO")
+            if (p.estado in estados) {
+                seccion("Cambiar estado")
+                estados.forEach { e ->
+                    val boton = Modifier.fillMaxWidth().padding(top = 8.dp).height(52.dp)
+                    if (e == p.estado) Button(onClick = onDismiss, colors = ButtonDefaults.buttonColors(containerColor = MartiniGreen), modifier = boton) { Text(estadoLegible(e)) }
+                    else OutlinedButton(onClick = { act(e) }, modifier = boton) { Text(estadoLegible(e)) }
                 }
-                "APROBADO" -> Button(
-                    onClick = { act(p.id, OrderAction.DESPACHAR) },
-                    colors = ButtonDefaults.buttonColors(containerColor = MartiniGold, contentColor = MartiniGreenDark),
-                    modifier = Modifier.padding(top = 10.dp)
-                ) { Text("Despachar") }
             }
         }
     }

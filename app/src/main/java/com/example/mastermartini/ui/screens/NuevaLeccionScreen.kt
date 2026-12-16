@@ -23,6 +23,11 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.runtime.snapshots.SnapshotStateList
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -44,6 +49,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -90,8 +96,8 @@ fun NuevaLeccionScreen(
     var dificultad by remember { mutableStateOf("Básico") }
     val paraQuien = remember { mutableStateListOf<BusinessType>() }
     val insumos = remember { mutableStateListOf<Long>() }
-    var ingredientes by remember { mutableStateOf("") }
-    var pasos by remember { mutableStateOf("") }
+    val ingredientes = remember { mutableStateListOf("") }
+    val pasos = remember { mutableStateListOf("") }
     var video by remember { mutableStateOf<Uri?>(null) }
     var estado by remember { mutableStateOf<Publicacion>(Publicacion.Libre) }
     var error by remember { mutableStateOf<String?>(null) }
@@ -114,8 +120,8 @@ fun NuevaLeccionScreen(
         if (error != null || uri == null) return
         scope.launch {
             estado = Publicacion.Subiendo("Creando lección…", null)
-            val lineas = { t: String -> t.lines().map { it.trim() }.filter { it.isNotEmpty() } }
-            val receta = if (ingredientes.isBlank() && pasos.isBlank()) null else RecetaDto(lineas(ingredientes), lineas(pasos))
+            val lineas = { t: List<String> -> t.map { it.trim() }.filter { it.isNotEmpty() } }
+            val receta = RecetaDto(lineas(ingredientes), lineas(pasos)).takeIf { lineas(ingredientes + pasos).isNotEmpty() }
             val req = LeccionRequest(
                 titulo.trim(), descripcion.trim(), categoria.trim(), chef.trim(), dificultad,
                 paraQuien.map { it.name }, insumos.toList()
@@ -172,13 +178,13 @@ fun NuevaLeccionScreen(
                     Text(p.name, fontSize = 14.sp)
                 }
             }
-            OutlinedTextField(ingredientes, { ingredientes = it }, label = { Text("Ingredientes (uno por línea)") }, enabled = !bloqueado, minLines = 3, modifier = Modifier.fillMaxWidth())
-            OutlinedTextField(pasos, { pasos = it }, label = { Text("Preparación (un paso por línea)") }, enabled = !bloqueado, minLines = 4, modifier = Modifier.fillMaxWidth())
+            ListaAutomatica("Ingredientes", "Ingrediente", ingredientes, !bloqueado)
+            ListaAutomatica("Preparación", "Paso", pasos, !bloqueado)
 
             OutlinedButton(onClick = { picker.launch("video/*") }, enabled = !bloqueado, modifier = Modifier.fillMaxWidth().height(52.dp)) {
-                Text(if (video == null) "Elegir video del teléfono" else "Video elegido (toca para cambiar)")
+                Text(if (video == null) "Elegir video" else "Video elegido")
             }
-            Text("Solo MP4. Sin límite de duración; el servidor solo se detiene si se queda sin disco.", fontSize = 12.sp, color = TextSecondary)
+            Text("Solo MP4.", fontSize = 12.sp, color = TextSecondary)
 
             error?.let { Text(it, color = Color(0xFFB3261E)) }
 
@@ -205,5 +211,32 @@ fun NuevaLeccionScreen(
             }
             Spacer(Modifier.height(24.dp))
         }
+    }
+}
+
+/** Una fila por elemento: al escribir en la última aparece la siguiente, y Enter salta a ella. */
+@Composable
+private fun ListaAutomatica(titulo: String, item: String, filas: SnapshotStateList<String>, enabled: Boolean) {
+    Text(titulo, fontWeight = FontWeight.Bold, color = MartiniGreenDark)
+    filas.forEachIndexed { i, texto ->
+        OutlinedTextField(
+            value = texto,
+            onValueChange = {
+                filas[i] = it
+                if (i == filas.lastIndex && it.isNotBlank()) filas.add("")
+            },
+            label = { Text("$item ${i + 1}") },
+            singleLine = true,
+            enabled = enabled,
+            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Next),
+            trailingIcon = if (i == filas.lastIndex) null else {
+                {
+                    IconButton(onClick = { filas.removeAt(i) }, enabled = enabled, modifier = Modifier.focusProperties { canFocus = false }) {
+                        Icon(Icons.Default.Close, contentDescription = "Quitar ${item.lowercase()} ${i + 1}")
+                    }
+                }
+            },
+            modifier = Modifier.fillMaxWidth()
+        )
     }
 }

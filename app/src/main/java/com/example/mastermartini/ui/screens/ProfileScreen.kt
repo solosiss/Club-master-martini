@@ -398,13 +398,13 @@ fun ProfileScreen(
 
                                     Surface(
                                         shape = RoundedCornerShape(4.dp),
-                                        color = if (sample.status == "Despachada") SuccessSurface else GoldSurface
+                                        color = if (sample.status == "Entregada") SuccessSurface else GoldSurface
                                     ) {
                                         Text(
                                             text = sample.status,
                                             fontSize = 12.sp,
                                             fontWeight = FontWeight.Bold,
-                                            color = if (sample.status == "Despachada") SuccessGreen else GoldInk,
+                                            color = if (sample.status == "Entregada") SuccessGreen else GoldInk,
                                             modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp)
                                         )
                                     }

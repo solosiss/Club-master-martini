@@ -7,6 +7,7 @@ import com.example.mastermartini.data.remote.LeccionRequest
 import com.example.mastermartini.data.remote.RecetaDto
 import com.example.mastermartini.data.remote.UriRequestBody
 import okhttp3.MediaType.Companion.toMediaType
+import com.example.mastermartini.data.remote.NegocioDto
 import okhttp3.MultipartBody
 import okhttp3.RequestBody.Companion.toRequestBody
 import retrofit2.HttpException
@@ -33,9 +34,8 @@ import com.example.mastermartini.data.remote.SessionStore
 import com.example.mastermartini.data.remote.VideoAccess
 import com.example.mastermartini.data.remote.VideoDto
 
-enum class OrderAction { APROBAR, RECHAZAR, DESPACHAR }
 
-data class AdminOrder(val pedido: PedidoDto, val negocio: String)
+data class AdminOrder(val pedido: PedidoDto, val negocio: String, val datos: NegocioDto? = null)
 
 /** 287 s → "4:47"; 3725 s → "1:02:05"; 0 → "". */
 fun formatDuration(seconds: Int): String = when {
@@ -161,17 +161,11 @@ class BackendRepository(
     }
 
     suspend fun loadAllOrders(): Result<List<AdminOrder>> {
-        val nombres = api.call { api.usuarios.listarNegocios() }.getOrDefault(emptyList()).associate { it.id to it.nombre }
-        return api.call { api.pedidos.listarPedidos().map { AdminOrder(it, nombres[it.negocioId] ?: "Negocio ${it.negocioId}") } }
+        val nombres = api.call { api.usuarios.listarNegocios() }.getOrDefault(emptyList()).associateBy { it.id }
+        return api.call { api.pedidos.listarPedidos().map { AdminOrder(it, nombres[it.negocioId]?.nombre ?: "Negocio ${it.negocioId}", nombres[it.negocioId]) } }
     }
 
-    suspend fun changeOrder(id: Long, action: OrderAction): Result<PedidoDto> = api.call {
-        when (action) {
-            OrderAction.APROBAR -> api.pedidos.aprobarPedido(id)
-            OrderAction.RECHAZAR -> api.pedidos.rechazarPedido(id)
-            OrderAction.DESPACHAR -> api.pedidos.despacharPedido(id)
-        }
-    }
+    suspend fun changeOrder(id: Long, estado: String): Result<PedidoDto> = api.call { api.pedidos.cambiarEstadoPedido(id, estado) }
 
     /** Crea la lección y luego su receta; si la receta falla, la lección no queda a medias. */
     suspend fun createLesson(req: LeccionRequest, receta: RecetaDto?): Result<Long> {
@@ -279,8 +273,9 @@ class BackendRepository(
 
     private fun PedidoDto.toSampleRequests(user: User): List<SampleRequest> {
         val estadoLegible = when (estado) {
-            "DESPACHADO" -> "Despachada"
-            "APROBADO" -> "Aprobada"
+            "DESPACHADO" -> "En tránsito"
+            "ENTREGADO" -> "Entregada"
+            "APROBADO" -> "En preparación"
             "RECHAZADO" -> "Rechazada"
             "CANCELADO" -> "Cancelada"
             else -> "Pendiente"

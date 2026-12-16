@@ -109,7 +109,7 @@ fun HomeScreen(
     var showNotices by remember { mutableStateOf(false) }
     val searchFocus = remember { FocusRequester() }
     val startVoice = rememberVoiceSearch { searchQuery = it }
-    val pendingSamples = sampleRequests.filter { it.status != "Despachada" }
+    val pendingSamples = sampleRequests.filter { it.status !in setOf("En tránsito", "Entregada") }
 
     val filteredLessons = lessons.filter { lesson ->
         val matchesType = selectedType == null || lesson.recommendedFor.contains(selectedType)

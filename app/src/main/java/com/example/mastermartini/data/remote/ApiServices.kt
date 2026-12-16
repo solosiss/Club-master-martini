@@ -105,14 +105,8 @@ interface PedidosApi {
     @GET("pedidos/pedidos")
     suspend fun listarPedidos(): List<PedidoDto>
 
-    @PUT("pedidos/pedidos/{id}/aprobar")
-    suspend fun aprobarPedido(@Path("id") id: Long): PedidoDto
-
-    @PUT("pedidos/pedidos/{id}/rechazar")
-    suspend fun rechazarPedido(@Path("id") id: Long): PedidoDto
-
-    @PUT("pedidos/pedidos/{id}/despachar")
-    suspend fun despacharPedido(@Path("id") id: Long): PedidoDto
+    @PUT("pedidos/pedidos/{id}/estado/{estado}")
+    suspend fun cambiarEstadoPedido(@Path("id") id: Long, @Path("estado") estado: String): PedidoDto
 
     @DELETE("pedidos/pedidos/{id}")
     suspend fun cancelarPedido(@Path("id") id: Long): PedidoDto
