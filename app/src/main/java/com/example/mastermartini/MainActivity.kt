@@ -1,5 +1,8 @@
 package com.example.mastermartini
 
+import com.example.mastermartini.data.remote.ApiCallException
+import com.example.mastermartini.ui.screens.PagoDialog
+import com.example.mastermartini.ui.screens.PorPagar
 import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.ComponentActivity
@@ -156,6 +159,39 @@ fun ClubMasterMartiniApp(backend: BackendRepository) {
         }
     }
 
+    var porPagar by remember { mutableStateOf<PorPagar?>(null) }
+    var pidiendo by remember { mutableStateOf(false) }
+
+    // El backend decide si toca pagar: sin medio de pago responde PAGO_REQUERIDO y ahí se abre el portal
+    fun pedir(user: User, items: List<Pair<Long, Int>>, notes: String, onDone: () -> Unit = {}, metodo: String? = null) {
+        if (pidiendo || items.isEmpty()) return
+        pidiendo = true
+        scope.launch {
+            backend.createSampleRequest(items, user.address, notes, metodo)
+                .onSuccess {
+                    porPagar = null
+                    onDone()
+                    Toast.makeText(context, "Solicitud enviada a Master Martini.", Toast.LENGTH_LONG).show()
+                    backend.loadSampleRequests(user).onSuccess { sampleRequestsState = it }
+                }
+                .onFailure { e ->
+                    if (metodo == null && (e as? ApiCallException)?.codigo == "PAGO_REQUERIDO") porPagar = PorPagar(items, notes, onDone)
+                    else Toast.makeText(context, e.message ?: "No se pudo crear el pedido", Toast.LENGTH_LONG).show()
+                }
+            pidiendo = false
+        }
+    }
+
+    porPagar?.let { p ->
+        val user = currentUser
+        if (user != null) PagoDialog(
+            unidades = p.items.sumOf { it.second },
+            ocupado = pidiendo,
+            onPagar = { metodo -> pedir(user, p.items, p.notes, p.onDone, metodo) },
+            onCerrar = { porPagar = null }
+        )
+    }
+
     BackHandler(enabled = (currentScreen is AppScreen.Main && currentMainTab != 0) || (currentScreen !is AppScreen.Login && currentScreen !is AppScreen.Main && currentScreen !is AppScreen.Splash)) {
         when (currentScreen) {
             is AppScreen.Main -> currentMainTab = 0
@@ -285,19 +321,8 @@ fun ClubMasterMartiniApp(backend: BackendRepository) {
                                         ProductCatalogScreen(
                                             user = user,
                                             products = catalog,
-                                            onRequestSample = { product, quantity, notes ->
-                                                val insumoId = product.backendId ?: return@ProductCatalogScreen
-                                                scope.launch {
-                                                    backend.createSampleRequest(
-                                                        items = listOf(insumoId to quantity),
-                                                        address = user.address,
-                                                        notes = notes
-                                                    ).onSuccess {
-                                                        backend.loadSampleRequests(user).onSuccess { sampleRequestsState = it }
-                                                    }.onFailure { e ->
-                                                        Toast.makeText(context, e.message ?: "No se pudo crear el pedido", Toast.LENGTH_LONG).show()
-                                                    }
-                                                }
+                                            onRequestSamples = { items, notes, onDone ->
+                                                pedir(user, items.mapNotNull { (p, n) -> p.backendId?.let { it to n } }, notes, onDone)
                                             },
                                             onNavigateBack = { currentMainTab = 0 }
                                         )
@@ -346,18 +371,7 @@ fun ClubMasterMartiniApp(backend: BackendRepository) {
                                 onToggleFavorite = { toggleFavorite(detailLesson) },
                                 onToggleCompleted = { toggleCompleted(detailLesson) },
                                 onRequestSample = { product, notes ->
-                                    val insumoId = product.backendId ?: return@VideoDetailScreen
-                                    scope.launch {
-                                        backend.createSampleRequest(
-                                            items = listOf(insumoId to 1),
-                                            address = user.address,
-                                            notes = notes
-                                        ).onSuccess {
-                                            backend.loadSampleRequests(user).onSuccess { sampleRequestsState = it }
-                                        }.onFailure { e ->
-                                            Toast.makeText(context, e.message ?: "No se pudo crear el pedido", Toast.LENGTH_LONG).show()
-                                        }
-                                    }
+                                    product.backendId?.let { pedir(user, listOf(it to 1), notes) }
                                 }
                             )
                         }

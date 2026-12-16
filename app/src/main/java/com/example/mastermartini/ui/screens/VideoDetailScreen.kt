@@ -98,7 +98,6 @@ fun VideoDetailScreen(
     var readMode by remember { mutableStateOf(false) }
     var videoFailed by remember(lesson.id) { mutableStateOf(false) }
     var showSampleDialogForProduct by remember { mutableStateOf<Product?>(null) }
-    var sampleSuccessMessage by remember { mutableStateOf<String?>(null) }
 
     Scaffold(
         topBar = {
@@ -357,11 +356,7 @@ fun VideoDetailScreen(
                         ) {
                             Column(modifier = Modifier.padding(14.dp)) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Box(Modifier.size(64.dp).clip(RoundedCornerShape(8.dp)).background(androidx.compose.ui.graphics.Color.White), contentAlignment = Alignment.Center) {
-                                        product.imageRes?.let {
-                                            Image(painterResource(it), contentDescription = null, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize())
-                                        }
-                                    }
+                                    com.example.mastermartini.ui.components.ProductImage(product, Modifier.size(64.dp).clip(RoundedCornerShape(8.dp)).background(androidx.compose.ui.graphics.Color.White))
                                     Spacer(modifier = Modifier.width(12.dp))
                                     Column(modifier = Modifier.weight(1f)) {
                                         Text(text = product.name, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = TextPrimary)
@@ -394,7 +389,7 @@ fun VideoDetailScreen(
             onDismissRequest = { showSampleDialogForProduct = null },
             title = {
                 Text(
-                    text = "Solicitar Muestra Gratuita",
+                    text = "Solicitar muestra",
                     fontSize = 18.sp,
                     fontWeight = FontWeight.Bold,
                     color = MartiniGreen
@@ -446,7 +441,6 @@ fun VideoDetailScreen(
                     onClick = {
                         onRequestSample(product, sampleNotes)
                         showSampleDialogForProduct = null
-                        sampleSuccessMessage = "¡Solicitud registrada con éxito para ${product.name}! El equipo técnico de Master Martini Chile te contactará."
                     },
                     colors = ButtonDefaults.buttonColors(
                         containerColor = MartiniGreen,
@@ -464,22 +458,5 @@ fun VideoDetailScreen(
         )
     }
 
-    // Modal de Éxito de Muestra
-    sampleSuccessMessage?.let { msg ->
-        AlertDialog(
-            onDismissRequest = { sampleSuccessMessage = null },
-            title = {
-                Text(text = "Solicitud recibida", fontWeight = FontWeight.Bold, color = SuccessGreen)
-            },
-            text = { Text(text = msg, fontSize = 14.sp) },
-            confirmButton = {
-                Button(
-                    onClick = { sampleSuccessMessage = null },
-                    colors = ButtonDefaults.buttonColors(containerColor = MartiniGreen)
-                ) {
-                    Text("Aceptar")
-                }
-            }
-        )
-    }
+
 }

@@ -159,6 +159,16 @@ class BackendRepositoryTest {
     }
 
     @Test
+    fun verificarNegocio_llamaAlEndpointDelNegocio() {
+        server.enqueue(MockResponse().setBody("""{"id":8,"nombre":"N","rut":"1-9","rubro":"PANADERIA","direccion":"D","telefono":"1","numEmpleados":1,"verificado":true}"""))
+
+        val r = runBlocking { repo.verifyBusiness(8) }
+
+        assertTrue(r.getOrThrow().verificado)
+        assertEquals(listOf("PUT /usuarios/negocios/8/verificar"), llamadas(1))
+    }
+
+    @Test
     fun cargarLecciones_siFallaLaListaDeVideos_lasLeccionesSeVenSinVideo() {
         server.enqueue(MockResponse().setResponseCode(500))
         server.enqueue(MockResponse().setResponseCode(200).setBody("[" + leccionJson(1) + "]"))

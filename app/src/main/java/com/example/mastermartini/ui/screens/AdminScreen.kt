@@ -41,6 +41,14 @@ import androidx.compose.material.icons.filled.Category
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Store
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.OutlinedTextField
+import com.example.mastermartini.data.remote.NegocioDto
 import androidx.compose.material.icons.filled.PlayCircle
 import androidx.compose.material.icons.filled.Inventory2
 import androidx.compose.material3.AlertDialog
@@ -105,6 +113,22 @@ fun AdminScreen(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var orders by remember { mutableStateOf<List<AdminOrder>>(emptyList()) }
+    var negocios by remember { mutableStateOf<List<NegocioDto>>(emptyList()) }
+    var verificando by remember { mutableStateOf<Long?>(null) }
+    var negocioARechazar by remember { mutableStateOf<NegocioDto?>(null) }
+    var filtroNegocios by remember { mutableStateOf(0) }
+    var filtroPedidos by remember { mutableStateOf(0) }
+    var busqueda by remember { mutableStateOf("") }
+
+    fun marcar(n: NegocioDto, verificar: Boolean) {
+        verificando = n.id
+        scope.launch {
+            (if (verificar) backend.verifyBusiness(n.id) else backend.rejectBusiness(n.id))
+                .onSuccess { v -> negocios = negocios.map { if (it.id == v.id) v else it } }
+                .onFailure { Toast.makeText(context, it.message ?: "No se pudo guardar", Toast.LENGTH_LONG).show() }
+            verificando = null
+        }
+    }
     var loading by remember { mutableStateOf(true) }
     var error by remember { mutableStateOf<String?>(null) }
     var lessonToDelete by remember { mutableStateOf<Lesson?>(null) }
@@ -114,13 +138,14 @@ fun AdminScreen(
     suspend fun reload() {
         loading = true
         backend.loadAllOrders().onSuccess { orders = it; error = null }.onFailure { error = it.message }
+        backend.loadBusinesses().onSuccess { negocios = it }.onFailure { error = it.message }
         loading = false
     }
     LaunchedEffect(Unit) { reload() }
 
     fun act(id: Long, estado: String) {
         scope.launch {
-            backend.changeOrder(id, estado).onFailure {
+            (if (estado == "RECHAZADO") backend.rejectOrder(id) else backend.changeOrder(id, estado)).onFailure {
                 Toast.makeText(context, it.message ?: "No se pudo cambiar el pedido", Toast.LENGTH_LONG).show()
             }
             reload()
@@ -137,10 +162,10 @@ fun AdminScreen(
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Volver al menú", tint = Color.White)
                     }
                 },
-                title = { Text(listOf("Pedidos", "Lecciones", "Productos").getOrElse(tab) { "Master Martini · Administración" }, fontSize = 17.sp, fontWeight = FontWeight.Bold, color = Color.White) },
+                title = { Text(listOf("Pedidos", "Lecciones", "Productos", "Negocios").getOrElse(tab) { "Master Martini · Administración" }, fontSize = 17.sp, fontWeight = FontWeight.Bold, color = Color.White) },
                 actions = {
-                    if (tab == 0) IconButton(onClick = { scope.launch { reload() } }) {
-                        Icon(Icons.Default.Refresh, contentDescription = "Actualizar pedidos", tint = Color.White)
+                    if (tab == 0 || tab == 3) IconButton(onClick = { scope.launch { reload() } }) {
+                        Icon(Icons.Default.Refresh, contentDescription = "Actualizar", tint = Color.White)
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = MartiniGreen)
@@ -149,6 +174,19 @@ fun AdminScreen(
     ) { padding ->
         orders.find { it.pedido.id == detalleId }?.let { o ->
             OrderDetail(o, onDismiss = { detalleId = null }) { estado -> detalleId = null; act(o.pedido.id, estado) }
+        }
+        negocioARechazar?.let { n ->
+            AlertDialog(
+                onDismissRequest = { negocioARechazar = null },
+                title = { Text("¿Rechazar este negocio?") },
+                text = { Text("«${n.nombre}» no podrá pedir muestras. Puedes verificarlo después.") },
+                confirmButton = {
+                    TextButton(onClick = { negocioARechazar = null; marcar(n, verificar = false) }) {
+                        Text("Rechazar", color = Color(0xFFB3261E), fontWeight = FontWeight.Bold)
+                    }
+                },
+                dismissButton = { TextButton(onClick = { negocioARechazar = null }) { Text("Cancelar") } }
+            )
         }
         productToDelete?.let { p ->
             AlertDialog(
@@ -200,12 +238,23 @@ fun AdminScreen(
         }
         Column(Modifier.fillMaxSize().padding(bottom = padding.calculateBottomPadding(), top = if (tab == -1) 0.dp else padding.calculateTopPadding()).background(BakeryWarmBackground)) {
             if (tab == -1) {
-                AdminMenu(orders, !loading && error == null, lessons.count { it.hasVideo }, products.size, onTabChange, { detalleId = it }, onLogout)
+                AdminMenu(orders, !loading && error == null, lessons.count { it.hasVideo }, products.size, negocios.count { !it.verificado && !it.rechazado }, onTabChange, { detalleId = it }, onLogout)
             } else if (tab == 0) {
                 if (error != null) Text(error!!, color = Color(0xFFB3261E), modifier = Modifier.padding(16.dp))
-                else if (!loading && orders.isEmpty()) Text("Todavía no hay pedidos.", color = TextSecondary, modifier = Modifier.padding(16.dp))
-                LazyColumn(contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    items(orders, key = { it.pedido.id }) { o -> OrderCard(o) { detalleId = o.pedido.id } }
+                val grupos = listOf(
+                    "Todos" to null,
+                    "Pendientes" to setOf("PENDIENTE"),
+                    "En preparación" to setOf("APROBADO"),
+                    "En tránsito" to setOf("DESPACHADO"),
+                    "Completados" to setOf("ENTREGADO"),
+                    "Rechazados" to setOf("RECHAZADO", "CANCELADO")
+                )
+                fun de(estados: Set<String>?) = orders.filter { estados == null || it.pedido.estado in estados }
+                Filtros(grupos.map { (nombre, estados) -> "$nombre (${de(estados).size})" }, filtroPedidos) { filtroPedidos = it }
+                val visibles = de(grupos[filtroPedidos].second)
+                if (!loading && error == null && visibles.isEmpty()) Text("No hay pedidos aquí.", color = TextSecondary, modifier = Modifier.padding(16.dp))
+                LazyColumn(contentPadding = androidx.compose.foundation.layout.PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    items(visibles, key = { it.pedido.id }) { o -> OrderCard(o) { detalleId = o.pedido.id } }
                 }
             } else if (tab == 1) {
                 Button(
@@ -235,6 +284,39 @@ fun AdminScreen(
                         }
                     }
                 }
+            } else if (tab == 3) {
+                if (error != null) Text(error!!, color = Color(0xFFB3261E), modifier = Modifier.padding(16.dp))
+                val grupos = listOf(
+                    "Sin verificar" to negocios.filter { !it.verificado && !it.rechazado },
+                    "Verificados" to negocios.filter { it.verificado },
+                    "Rechazados" to negocios.filter { it.rechazado }
+                )
+                Filtros(grupos.map { (nombre, lista) -> "$nombre (${lista.size})" }, filtroNegocios) { filtroNegocios = it }
+                val visibles = grupos[filtroNegocios].second
+                if (!loading && error == null && visibles.isEmpty()) Text("No hay negocios aquí.", color = TextSecondary, modifier = Modifier.padding(16.dp))
+                LazyColumn(contentPadding = androidx.compose.foundation.layout.PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    items(visibles, key = { it.id }) { n ->
+                        Card(colors = CardDefaults.cardColors(containerColor = BakerySurface), modifier = Modifier.fillMaxWidth()) {
+                            Column(Modifier.padding(14.dp)) {
+                                Text(n.nombre, fontWeight = FontWeight.Bold, color = TextPrimary)
+                                Text("RUT ${n.rut} · ${n.telefono}", fontSize = 12.sp, color = TextSecondary)
+                                Text(n.direccion, fontSize = 12.sp, color = TextSecondary)
+                                Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    if (!n.rechazado) OutlinedButton(
+                                        onClick = { negocioARechazar = n }, enabled = verificando == null,
+                                        colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFFB3261E)),
+                                        modifier = Modifier.weight(1f).height(48.dp)
+                                    ) { Text(if (n.verificado) "Quitar verificación" else "Rechazar") }
+                                    if (!n.verificado) Button(
+                                        onClick = { marcar(n, verificar = true) }, enabled = verificando == null,
+                                        colors = ButtonDefaults.buttonColors(containerColor = MartiniGold, contentColor = MartiniGreenDark),
+                                        modifier = Modifier.weight(1f).height(48.dp)
+                                    ) { Text("Verificar", fontWeight = FontWeight.Bold) }
+                                }
+                            }
+                        }
+                    }
+                }
             } else {
                 Button(
                     onClick = onNewProduct,
@@ -244,8 +326,20 @@ fun AdminScreen(
                     Icon(Icons.Default.Add, contentDescription = null)
                     Text("  Nuevo producto", fontWeight = FontWeight.ExtraBold)
                 }
+                OutlinedTextField(
+                    value = busqueda, onValueChange = { busqueda = it },
+                    placeholder = { Text("Buscar por nombre") },
+                    leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, tint = MartiniGreen) },
+                    trailingIcon = {
+                        if (busqueda.isNotEmpty()) IconButton(onClick = { busqueda = "" }) { Icon(Icons.Default.Close, contentDescription = "Borrar búsqueda") }
+                    },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 12.dp)
+                )
+                val visibles = products.filter { coincideNombre(it.name, busqueda) }
+                if (visibles.isEmpty() && busqueda.isNotBlank()) Text("Ningún producto se llama así.", color = TextSecondary, modifier = Modifier.padding(horizontal = 16.dp))
                 LazyColumn(contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    items(products, key = { it.id }) { p ->
+                    items(visibles, key = { it.id }) { p ->
                         Card(colors = CardDefaults.cardColors(containerColor = BakerySurface), modifier = Modifier.fillMaxWidth()) {
                             Row(Modifier.padding(start = 12.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                                 Column(Modifier.weight(1f)) {
@@ -274,6 +368,7 @@ private fun AdminMenu(
     cargado: Boolean,
     videos: Int,
     productos: Int,
+    porVerificar: Int,
     onTabChange: (Int) -> Unit,
     onOpenOrder: (Long) -> Unit,
     onLogout: () -> Unit
@@ -283,6 +378,7 @@ private fun AdminMenu(
         Bloque("Pedidos", if (cargado) "${orders.size} en total" else "", Icons.Default.Inventory2) { onTabChange(0) },
         Bloque("Lecciones", "$videos videos", Icons.Default.PlayCircle) { onTabChange(1) },
         Bloque("Productos", "$productos activos", Icons.Default.Category) { onTabChange(2) },
+        Bloque("Negocios", if (!cargado) "" else if (porVerificar == 0) "Todos verificados" else "$porVerificar por verificar", Icons.Default.Store) { onTabChange(3) },
         Bloque("Cerrar sesión", "", Icons.AutoMirrored.Filled.Logout, onLogout)
     )
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
@@ -349,6 +445,27 @@ private fun AdminMenu(
     }
 }
 
+/** Sin distinguir mayúsculas ni tildes: «orasi» encuentra «Orasì Barista». */
+internal fun coincideNombre(nombre: String, busqueda: String): Boolean {
+    fun plano(s: String) = java.text.Normalizer.normalize(s, java.text.Normalizer.Form.NFD).replace(Regex("\\p{M}"), "").lowercase()
+    return plano(nombre).contains(plano(busqueda.trim()))
+}
+
+@Composable
+private fun Filtros(opciones: List<String>, elegida: Int, onElegir: (Int) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        opciones.forEachIndexed { i, texto ->
+            FilterChip(
+                selected = i == elegida, onClick = { onElegir(i) }, label = { Text(texto) },
+                colors = FilterChipDefaults.filterChipColors(selectedContainerColor = MartiniGreen, selectedLabelColor = Color.White)
+            )
+        }
+    }
+}
+
 private fun estadoLegible(estado: String) = when (estado) {
     "PENDIENTE" -> "Pendiente"
     "APROBADO" -> "En preparación"
@@ -407,6 +524,18 @@ private fun OrderDetail(order: AdminOrder, onDismiss: () -> Unit, act: (String) 
                 dato("Verificado", if (n.verificado) "Sí" else "No")
             }
 
+            var confirmarRechazo by remember { mutableStateOf(false) }
+            if (confirmarRechazo) AlertDialog(
+                onDismissRequest = { confirmarRechazo = false },
+                title = { Text("¿Rechazar el pedido #${p.id}?") },
+                text = { Text("No se puede deshacer.") },
+                confirmButton = {
+                    TextButton(onClick = { confirmarRechazo = false; act("RECHAZADO") }) {
+                        Text("Rechazar", color = Color(0xFFB3261E), fontWeight = FontWeight.Bold)
+                    }
+                },
+                dismissButton = { TextButton(onClick = { confirmarRechazo = false }) { Text("Cancelar") } }
+            )
             val estados = listOf("PENDIENTE", "APROBADO", "DESPACHADO", "ENTREGADO")
             if (p.estado in estados) {
                 seccion("Cambiar estado")
@@ -415,6 +544,10 @@ private fun OrderDetail(order: AdminOrder, onDismiss: () -> Unit, act: (String) 
                     if (e == p.estado) Button(onClick = onDismiss, colors = ButtonDefaults.buttonColors(containerColor = MartiniGreen), modifier = boton) { Text(estadoLegible(e)) }
                     else OutlinedButton(onClick = { act(e) }, modifier = boton) { Text(estadoLegible(e)) }
                 }
+                if (p.estado == "PENDIENTE") TextButton(
+                    onClick = { confirmarRechazo = true },
+                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp).height(52.dp)
+                ) { Text("Rechazar pedido", color = Color(0xFFB3261E), fontWeight = FontWeight.Bold) }
             }
         }
     }

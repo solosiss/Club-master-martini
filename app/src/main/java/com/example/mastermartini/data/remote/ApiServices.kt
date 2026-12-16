@@ -37,6 +37,9 @@ interface UsuariosApi {
     @GET("usuarios/negocios")
     suspend fun listarNegocios(): List<NegocioDto>
 
+    @PUT("usuarios/negocios/{id}/rechazar")
+    suspend fun rechazarNegocio(@Path("id") id: Long): NegocioDto
+
     @PUT("usuarios/negocios/{id}/verificar")
     suspend fun verificarNegocio(@Path("id") id: Long): NegocioDto
 }
@@ -69,6 +72,9 @@ interface CatalogoApi {
 
     @PUT("catalogo/insumos/{id}")
     suspend fun actualizarInsumo(@Path("id") id: Long, @Body req: InsumoRequest): InsumoDto
+
+    @PUT("catalogo/insumos/{id}/imagen")
+    suspend fun subirImagenInsumo(@Path("id") id: Long, @Body jpeg: okhttp3.RequestBody): InsumoDto
 
     @DELETE("catalogo/insumos/{id}")
     suspend fun borrarInsumo(@Path("id") id: Long): Response<Unit>
@@ -104,6 +110,9 @@ interface PedidosApi {
 
     @GET("pedidos/pedidos")
     suspend fun listarPedidos(): List<PedidoDto>
+
+    @PUT("pedidos/pedidos/{id}/rechazar")
+    suspend fun rechazarPedido(@Path("id") id: Long): PedidoDto
 
     @PUT("pedidos/pedidos/{id}/estado/{estado}")
     suspend fun cambiarEstadoPedido(@Path("id") id: Long, @Path("estado") estado: String): PedidoDto

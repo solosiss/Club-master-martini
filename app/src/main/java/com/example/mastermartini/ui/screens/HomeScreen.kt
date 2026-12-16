@@ -49,6 +49,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.Cake
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.PlayArrow
@@ -167,6 +168,16 @@ fun HomeScreen(
                         selectedIconColor = MartiniGreen,
                         selectedTextColor = MartiniGreen,
                         indicatorColor = MartiniGreenTint,
+                        unselectedIconColor = TextSecondary,
+                        unselectedTextColor = TextSecondary
+                    )
+                )
+                NavigationBarItem(
+                    selected = false, // abre su propia pantalla, no es una pestaña
+                    onClick = onOpenPostres,
+                    icon = { Icon(Icons.Default.Cake, contentDescription = "Postres de inspiración") },
+                    label = { Text("Postres", fontSize = 12.sp, fontWeight = FontWeight.Medium) },
+                    colors = NavigationBarItemDefaults.colors(
                         unselectedIconColor = TextSecondary,
                         unselectedTextColor = TextSecondary
                     )
@@ -323,13 +334,13 @@ fun HomeScreen(
                         ) {
                             Column(modifier = Modifier.padding(20.dp)) {
                                 Text(
-                                    text = "Solicita muestras técnicas gratuitas",
+                                    text = "Solicita muestras técnicas",
                                     style = MaterialTheme.typography.titleMedium,
                                     color = Color.White
                                 )
                                 Spacer(Modifier.height(4.dp))
                                 Text(
-                                    text = "Prueba en tu cocina la calidad de los insumos Master Martini, sin costo.",
+                                    text = "Prueba en tu cocina la calidad de los insumos Master Martini. Tu primera muestra es gratis.",
                                     style = MaterialTheme.typography.bodyLarge,
                                     color = MartiniGreenPale
                                 )

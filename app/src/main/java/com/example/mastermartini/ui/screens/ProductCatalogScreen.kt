@@ -1,5 +1,7 @@
 package com.example.mastermartini.ui.screens
 
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material.icons.automirrored.filled.Chat
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -75,14 +77,13 @@ import com.example.mastermartini.util.sampleButtonLabel
 fun ProductCatalogScreen(
     user: User,
     products: List<Product>,
-    onRequestSample: (Product, quantity: Int, notes: String) -> Unit,
+    onRequestSamples: (List<Pair<Product, Int>>, notes: String, onDone: () -> Unit) -> Unit,
     onNavigateBack: () -> Unit
 ) {
     var searchQuery by remember { mutableStateOf("") }
     val startVoice = rememberVoiceSearch { searchQuery = it }
     var quantities by remember { mutableStateOf(mapOf<String, Int>()) }
     var showDialog by remember { mutableStateOf(false) }
-    var successMessage by remember { mutableStateOf<String?>(null) }
 
     val filtered = products.filter {
         searchQuery.isBlank() ||
@@ -121,6 +122,45 @@ fun ProductCatalogScreen(
                             unfocusedBorderColor = OutlineNeutral
                         )
                     )
+            }
+            item {
+                        val uriHandler = androidx.compose.ui.platform.LocalUriHandler.current
+                        val context = androidx.compose.ui.platform.LocalContext.current
+                        Card(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable(role = Role.Button) {
+                                    // El número es el que publica mastermartini.cl
+                                    try {
+                                        uriHandler.openUri("https://wa.me/56944570770?text=" + android.net.Uri.encode("Hola Master Martini, me gustaron sus productos y quiero hacer un pedido."))
+                                    } catch (e: Exception) {
+                                        android.widget.Toast.makeText(context, "No se pudo abrir WhatsApp.", android.widget.Toast.LENGTH_LONG).show()
+                                    }
+                                },
+                            shape = RoundedCornerShape(12.dp),
+                            colors = CardDefaults.cardColors(containerColor = Color(0xFF0B6E4F))
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(20.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = "¿Te gustaron nuestros productos?",
+                                        style = MaterialTheme.typography.titleMedium,
+                                        color = Color.White
+                                    )
+                                    Spacer(Modifier.height(4.dp))
+                                    Text(
+                                        text = "Pide ahora a Master Martini por WhatsApp.",
+                                        style = MaterialTheme.typography.bodyLarge,
+                                        color = Color.White
+                                    )
+                                }
+                                Spacer(Modifier.width(12.dp))
+                                Icon(Icons.AutoMirrored.Filled.Chat, contentDescription = null, tint = com.example.mastermartini.ui.theme.MartiniGold, modifier = Modifier.size(36.dp))
+                            }
+                        }
             }
             items(filtered, key = { it.id }) { product ->
                 ProductRow(product, quantities[product.id] ?: 0) { n ->
@@ -172,24 +212,13 @@ fun ProductCatalogScreen(
             confirmButton = {
                 Button(
                     onClick = {
-                        selected.forEach { onRequestSample(it, quantities[it.id] ?: 1, notes) }
-                        successMessage = "Solicitud enviada a Master Martini Chile (${totalUnits} ${if (totalUnits == 1) "muestra" else "muestras"})."
-                        quantities = emptyMap()
+                        onRequestSamples(selected.map { it to (quantities[it.id] ?: 1) }, notes) { quantities = emptyMap() }
                         showDialog = false
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = MartiniGreen)
                 ) { Text("Confirmar") }
             },
             dismissButton = { TextButton(onClick = { showDialog = false }) { Text("Cancelar") } }
-        )
-    }
-
-    successMessage?.let { msg ->
-        AlertDialog(
-            onDismissRequest = { successMessage = null },
-            title = { Text("Muestra registrada", color = SuccessGreen, fontWeight = FontWeight.Bold) },
-            text = { Text(msg) },
-            confirmButton = { Button(onClick = { successMessage = null }) { Text("OK") } }
         )
     }
 }
@@ -205,13 +234,7 @@ private fun ProductRow(product: Product, quantity: Int, onQuantity: (Int) -> Uni
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
     ) {
         Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(88.dp).clip(RoundedCornerShape(8.dp)).background(Color.White), contentAlignment = Alignment.Center) {
-                if (product.imageUrl != null) {
-                    AsyncImage(product.imageUrl, contentDescription = product.name, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize())
-                } else product.imageRes?.let {
-                    Image(painterResource(it), contentDescription = product.name, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize())
-                } ?: Icon(Icons.Default.Inventory2, contentDescription = null, tint = MartiniGreen.copy(alpha = 0.35f), modifier = Modifier.size(40.dp))
-            }
+            com.example.mastermartini.ui.components.ProductImage(product, Modifier.size(88.dp).clip(RoundedCornerShape(8.dp)).background(Color.White))
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(product.name, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = TextPrimary, maxLines = 2, overflow = TextOverflow.Ellipsis)

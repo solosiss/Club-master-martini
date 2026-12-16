@@ -37,6 +37,14 @@ import com.example.mastermartini.data.remote.VideoAccess
 import com.example.mastermartini.data.remote.VideoDto
 
 
+/** Qué hacer con la foto de un producto al guardarlo. */
+sealed interface FotoProducto {
+    object Igual : FotoProducto
+    object Ninguna : FotoProducto
+    data class Web(val mediaId: Long) : FotoProducto
+    class Galeria(val jpeg: ByteArray) : FotoProducto
+}
+
 data class AdminOrder(val pedido: PedidoDto, val negocio: String, val datos: NegocioDto? = null)
 
 /** 287 s → "4:47"; 3725 s → "1:02:05"; 0 → "". */
@@ -142,11 +150,12 @@ class BackendRepository(
         return api.call { api.pedidos.listarPedidos().flatMap { it.toSampleRequests(user) } }
     }
 
-    suspend fun createSampleRequest(items: List<Pair<Long, Int>>, address: String, notes: String): Result<PedidoDto> {
+    suspend fun createSampleRequest(items: List<Pair<Long, Int>>, address: String, notes: String, metodoPago: String? = null): Result<PedidoDto> {
         val req = CrearPedidoRequest(
             items = items.map { (id, qty) -> ItemReq(id, qty) },
             notas = notes.trim().ifBlank { null },
-            direccionEnvio = address.trim()
+            direccionEnvio = address.trim(),
+            metodoPago = metodoPago
         )
         return api.call { api.pedidos.crearPedido(req) }
     }
@@ -166,6 +175,14 @@ class BackendRepository(
         val nombres = api.call { api.usuarios.listarNegocios() }.getOrDefault(emptyList()).associateBy { it.id }
         return api.call { api.pedidos.listarPedidos().map { AdminOrder(it, nombres[it.negocioId]?.nombre ?: "Negocio ${it.negocioId}", nombres[it.negocioId]) } }
     }
+
+    suspend fun loadBusinesses(): Result<List<NegocioDto>> = api.call { api.usuarios.listarNegocios() }
+
+    suspend fun verifyBusiness(id: Long): Result<NegocioDto> = api.call { api.usuarios.verificarNegocio(id) }
+
+    suspend fun rejectBusiness(id: Long): Result<NegocioDto> = api.call { api.usuarios.rechazarNegocio(id) }
+
+    suspend fun rejectOrder(id: Long): Result<PedidoDto> = api.call { api.pedidos.rechazarPedido(id) }
 
     suspend fun changeOrder(id: Long, estado: String): Result<PedidoDto> = api.call { api.pedidos.cambiarEstadoPedido(id, estado) }
 
@@ -214,13 +231,24 @@ class BackendRepository(
     }
 
     /** Crea un producto (insumo) en el catálogo; el servidor rechaza con 409 si el nombre ya existe. */
-    suspend fun createProduct(name: String, description: String): Result<Product> =
-        api.call { api.catalogo.crearInsumo(InsumoRequest(name.trim(), description.trim())).toProduct() }
+    suspend fun createProduct(name: String, description: String, mediaId: Long? = null): Result<Product> =
+        api.call { api.catalogo.crearInsumo(InsumoRequest(name.trim(), description.trim(), imagenMediaId = mediaId)).toProduct() }
+
+    suspend fun uploadProductPhoto(insumoId: Long, jpeg: ByteArray): Result<Unit> = api.call {
+        api.catalogo.subirImagenInsumo(insumoId, jpeg.toRequestBody("image/jpeg".toMediaType()))
+        Unit
+    }
 
     /** El PUT del catálogo reemplaza también la imagen, así que se relee antes para no borrarla. */
-    suspend fun updateProduct(insumoId: Long, name: String, description: String): Result<Unit> = api.call {
+    suspend fun updateProduct(insumoId: Long, name: String, description: String, foto: FotoProducto = FotoProducto.Igual): Result<Unit> = api.call {
         val actual = api.catalogo.obtenerInsumo(insumoId)
-        api.catalogo.actualizarInsumo(insumoId, InsumoRequest(name.trim(), description.trim(), actual.imagenRecurso, actual.imagenMediaId))
+        val (recurso, mediaId) = when (foto) {
+            is FotoProducto.Web -> null to foto.mediaId
+            FotoProducto.Ninguna -> null to null
+            else -> actual.imagenRecurso to actual.imagenMediaId
+        }
+        api.catalogo.actualizarInsumo(insumoId, InsumoRequest(name.trim(), description.trim(), recurso, mediaId))
+        if (foto is FotoProducto.Galeria) api.catalogo.subirImagenInsumo(insumoId, foto.jpeg.toRequestBody("image/jpeg".toMediaType()))
     }
 
     /** El servidor no lo borra de la base: lo marca inactivo y deja de aparecer en el catálogo y en las lecciones. */
@@ -253,7 +281,11 @@ class BackendRepository(
         name = nombre,
         description = descripcion,
         imageRes = drawableByName(imagenRecurso),
-        imageUrl = null,
+        imageUrl = when {
+            imagenRecurso?.startsWith("subida_") == true -> "${BuildConfig.API_BASE_URL}catalogo/insumos/$id/imagen?v=$imagenRecurso"
+            drawableByName(imagenRecurso) == null && imagenMediaId != null -> "mm-media:$imagenMediaId"
+            else -> null
+        },
         backendId = id
     )
 

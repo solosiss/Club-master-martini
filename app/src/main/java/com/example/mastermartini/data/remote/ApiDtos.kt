@@ -37,7 +37,8 @@ data class NegocioDto(
     val direccion: String,
     val telefono: String,
     val numEmpleados: Int,
-    val verificado: Boolean
+    val verificado: Boolean,
+    val rechazado: Boolean = false
 )
 
 data class PerfilDto(
@@ -108,7 +109,7 @@ data class ProgresoRequest(val guardada: Boolean? = null, val completada: Boolea
 
 // --- Pedidos ---
 data class ItemReq(val insumoId: Long, val cantidad: Int)
-data class CrearPedidoRequest(val items: List<ItemReq>, val notas: String? = null, val direccionEnvio: String)
+data class CrearPedidoRequest(val items: List<ItemReq>, val notas: String? = null, val direccionEnvio: String, val metodoPago: String? = null)
 data class LimiteDto(val maxUnidadesMes: Int)
 
 data class ItemDto(val insumoId: Long, val insumoNombre: String, val cantidad: Int)
