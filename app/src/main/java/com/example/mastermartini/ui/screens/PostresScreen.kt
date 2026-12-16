@@ -197,7 +197,7 @@ private fun ListaPostres(
 }
 
 @Composable
-private fun TarjetaPostre(postre: Postre, guardado: Boolean, onClick: () -> Unit, onAlternarFavorito: () -> Unit) {
+internal fun TarjetaPostre(postre: Postre, guardado: Boolean, onClick: () -> Unit, onAlternarFavorito: () -> Unit) {
     // Animación de retroalimentación: el corazón cambia de color suavemente al guardar o quitar
     val tinte by animateColorAsState(if (guardado) RojoFavorito else TextSecondary, label = "corazón")
     Card(

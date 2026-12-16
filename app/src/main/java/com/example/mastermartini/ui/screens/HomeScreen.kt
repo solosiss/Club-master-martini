@@ -101,6 +101,7 @@ fun HomeScreen(
     onToggleFavorite: (String) -> Unit,
     onNavigateToCatalog: () -> Unit,
     onOpenPostres: () -> Unit = {},
+    postresGuardados: Int = 0,
     sampleRequests: List<SampleRequest> = emptyList(),
     currentTab: Int = 0,
     onSelectTab: (Int) -> Unit
@@ -187,9 +188,10 @@ fun HomeScreen(
                     onClick = { onSelectTab(2) },
                     icon = {
                         BadgedBox(badge = {
-                            if (user.favoriteLessonIds.isNotEmpty()) {
+                            val guardados = user.favoriteLessonIds.size + postresGuardados
+                            if (guardados > 0) {
                                 Badge(containerColor = MartiniGold) {
-                                    Text(text = user.favoriteLessonIds.size.toString(), color = MartiniGreenDark)
+                                    Text(text = guardados.toString(), color = MartiniGreenDark)
                                 }
                             }
                         }) {

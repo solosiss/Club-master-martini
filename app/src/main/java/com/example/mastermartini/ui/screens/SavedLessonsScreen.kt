@@ -18,6 +18,12 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.material3.Tab
+import androidx.compose.material3.TabRow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
@@ -25,6 +31,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.mastermartini.data.model.Lesson
 import com.example.mastermartini.data.model.User
+import com.example.mastermartini.data.model.Postre
 import com.example.mastermartini.ui.theme.*
 import com.example.mastermartini.ui.theme.MartiniGreen
 
@@ -34,9 +41,13 @@ fun SavedLessonsScreen(
     allLessons: List<Lesson>,
     onSelectLesson: (Lesson) -> Unit,
     onToggleFavorite: (String) -> Unit,
-    onNavigateBack: () -> Unit
+    onNavigateBack: () -> Unit,
+    postres: List<Postre> = emptyList(),
+    onAbrirPostre: (Postre) -> Unit = {},
+    onQuitarPostre: (Postre) -> Unit = {}
 ) {
     val savedLessons = allLessons.filter { user.favoriteLessonIds.contains(it.id) }
+    var pestana by rememberSaveable { mutableIntStateOf(0) }
 
     Box(modifier = Modifier.fillMaxSize()) {
         LazyColumn(
@@ -46,29 +57,47 @@ fun SavedLessonsScreen(
         ) {
             item {
                 BrandHeader(
-                    title = "Mis clases guardadas",
+                    title = "Mis guardados",
                     onBack = onNavigateBack
                 )
             }
 
-            if (savedLessons.isEmpty()) {
-                item {
+            item {
+                TabRow(selectedTabIndex = pestana) {
+                    Tab(selected = pestana == 0, onClick = { pestana = 0 }, text = { Text("Videos (${savedLessons.size})") })
+                    Tab(selected = pestana == 1, onClick = { pestana = 1 }, text = { Text("Recetas de postres (${postres.size})") })
+                }
+            }
+
+            if (pestana == 0) {
+                if (savedLessons.isEmpty()) item {
                     EmptyState(
                         icon = Icons.Default.BookmarkBorder,
-                        title = "No tienes clases guardadas",
+                        title = "No tienes videos guardados",
                         message = "Toca el corazón en cualquier lección para tenerla siempre a mano en tu taller."
                     )
                 }
-            } else {
-                items(savedLessons) { lesson ->
-                    val isCompleted = user.completedLessonIds.contains(lesson.id)
+                items(savedLessons, key = { "video-${it.id}" }) { lesson ->
                     LessonCard(
                         lesson = lesson,
                         isFavorite = true,
-                        isCompleted = isCompleted,
+                        isCompleted = user.completedLessonIds.contains(lesson.id),
                         onCardClick = { onSelectLesson(lesson) },
                         onToggleFavorite = { onToggleFavorite(lesson.id) }
                     )
+                }
+            } else {
+                if (postres.isEmpty()) item {
+                    EmptyState(
+                        icon = Icons.Default.BookmarkBorder,
+                        title = "No tienes recetas guardadas",
+                        message = "Toca el corazón en cualquier postre para tener su receta a mano."
+                    )
+                }
+                items(postres, key = { "postre-${it.id}" }) { postre ->
+                    Box(Modifier.padding(horizontal = 16.dp, vertical = 5.dp)) {
+                        TarjetaPostre(postre, guardado = true, onClick = { onAbrirPostre(postre) }, onAlternarFavorito = { onQuitarPostre(postre) })
+                    }
                 }
             }
 

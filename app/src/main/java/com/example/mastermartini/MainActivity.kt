@@ -16,6 +16,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -284,6 +285,8 @@ fun ClubMasterMartiniApp(backend: BackendRepository) {
                                 val direct = lessons.filter { it.recommendedFor.contains(user.businessType) }
                                 direct.ifEmpty { lessons }
                             }
+                            val postresViewModel: PostresViewModel = viewModel(factory = PostresViewModelFactory(postresRepo))
+                            val postresGuardados by postresViewModel.favoritos.collectAsState()
                             Crossfade(
                                 targetState = currentMainTab,
                                 animationSpec = tween(if (animate) 130 else 0),
@@ -305,6 +308,7 @@ fun ClubMasterMartiniApp(backend: BackendRepository) {
                                                 currentMainTab = 1
                                             },
                                             onOpenPostres = { currentScreen = AppScreen.Postres },
+                                            postresGuardados = postresGuardados.size,
                                             sampleRequests = sampleRequestsState,
                                             currentTab = currentMainTab,
                                             onSelectTab = { selectedTab ->
@@ -338,7 +342,13 @@ fun ClubMasterMartiniApp(backend: BackendRepository) {
                                             onToggleFavorite = { lessonId ->
                                                 lessons.firstOrNull { it.id == lessonId }?.let { toggleFavorite(it) }
                                             },
-                                            onNavigateBack = { currentMainTab = 0 }
+                                            onNavigateBack = { currentMainTab = 0 },
+                                            postres = postresGuardados,
+                                            onAbrirPostre = {
+                                                postresViewModel.abrir(it)
+                                                currentScreen = AppScreen.Postres
+                                            },
+                                            onQuitarPostre = postresViewModel::alternarFavorito
                                         )
                                     }
                                 }
