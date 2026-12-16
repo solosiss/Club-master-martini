@@ -88,8 +88,7 @@ data class LeccionDto(
     val recomendadoPara: List<String>,
     val insumos: List<InsumoDto>,
     val tieneReceta: Boolean,
-    val receta: RecetaDto?,
-    val youtubeId: String? = null
+    val receta: RecetaDto?
 )
 
 data class LeccionRequest(
@@ -99,8 +98,7 @@ data class LeccionRequest(
     val chef: String,
     val dificultad: String,
     val recomendadoPara: List<String>,
-    val insumoIds: List<Long>,
-    val youtubeId: String? = null
+    val insumoIds: List<Long>
 )
 
 data class VideoDto(val leccionId: Long, val duracionSeg: Int?, val tieneMiniatura: Boolean)

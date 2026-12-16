@@ -97,7 +97,8 @@ fun PostresScreen(viewModel: PostresViewModel, onBack: () -> Unit) {
         TopAppBar(
             title = { Text("Postres de inspiración", color = Color.White, fontWeight = FontWeight.Bold) },
             navigationIcon = {
-                IconButton(onClick = onBack) {
+                // Con un postre abierto la flecha vuelve a la lista; solo sin detalle sale de la pantalla
+                IconButton(onClick = { if (estado.seleccionado != null) viewModel.cerrarDetalle() else onBack() }) {
                     Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Volver", tint = Color.White)
                 }
             },
@@ -115,10 +116,10 @@ fun PostresScreen(viewModel: PostresViewModel, onBack: () -> Unit) {
                         OutlinedTextField(
                             value = estado.consulta,
                             onValueChange = viewModel::cambiarConsulta,
-                            label = { Text("Buscar postre (en inglés)") },
+                            label = { Text("Buscar postre") },
                             leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
                             isError = estado.errorConsulta != null,
-                            supportingText = { Text(estado.errorConsulta ?: "Ej.: chocolate, cake, pie. Vacío muestra todos.") },
+                            supportingText = { Text(estado.errorConsulta ?: "Ej.: chocolate, pastel, tarta.") },
                             singleLine = true,
                             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                             keyboardActions = KeyboardActions(onSearch = { viewModel.buscar() }),

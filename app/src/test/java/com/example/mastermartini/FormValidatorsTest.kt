@@ -58,32 +58,22 @@ class FormValidatorsTest {
 
     private fun leccion(
         title: String = "Pancake", description: String = "Receta", category: String = "Recetas", chef: String = "Chef",
-        business: Boolean = true, youtube: String = "", file: Boolean = false
-    ) = FormValidators.lesson(title, description, category, chef, business, youtube, file)
+        business: Boolean = true, file: Boolean = true
+    ) = FormValidators.lesson(title, description, category, chef, business, file)
 
     @Test
-    fun leccion_conEnlaceDeYoutubeValido_noNecesitaArchivo() {
-        assertNull(leccion(youtube = "https://youtu.be/Dz20QKTeK5I"))
+    fun leccion_conTodoYElVideoDelTelefono_esValida() {
+        assertNull(leccion())
     }
 
     @Test
-    fun leccion_conArchivoDelTelefono_noNecesitaEnlace() {
-        assertNull(leccion(file = true))
-    }
-
-    @Test
-    fun leccion_sinVideoDeNingunTipo_pideAgregarUno() {
-        assertEquals("Agrega un enlace de YouTube o elige un video del teléfono.", leccion())
-    }
-
-    @Test
-    fun leccion_conEnlaceInvalido_avisaAunqueHayaArchivo() {
-        assertEquals("El enlace de YouTube no es válido. Pega el enlace completo del video.", leccion(youtube = "esto no es un enlace", file = true))
+    fun leccion_sinVideo_pideElegirUno() {
+        assertEquals("Elige el video de la lección.", leccion(file = false))
     }
 
     @Test
     fun leccion_faltanDatosOTipoDeNegocio_sePideAntesQueElVideo() {
-        assertEquals("Completa título, descripción, categoría y chef.", leccion(title = " ", youtube = "Dz20QKTeK5I"))
-        assertEquals("Elige para qué tipo de negocio es.", leccion(business = false, youtube = "Dz20QKTeK5I"))
+        assertEquals("Completa título, descripción, categoría y chef.", leccion(title = " ", file = false))
+        assertEquals("Elige para qué tipo de negocio es.", leccion(business = false, file = false))
     }
 }

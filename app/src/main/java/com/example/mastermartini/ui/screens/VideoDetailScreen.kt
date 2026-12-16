@@ -9,7 +9,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
 import com.example.mastermartini.ui.components.LessonThumbnail
 import com.example.mastermartini.ui.components.VideoPlayer
-import com.example.mastermartini.ui.components.YoutubePlayer
 import com.example.mastermartini.util.sampleButtonLabel
 import androidx.compose.foundation.Image
 import androidx.compose.ui.draw.clip
@@ -159,13 +158,10 @@ fun VideoDetailScreen(
                     .background(Color.Black)
             ) {
                 val id = lesson.backendId
-                val ytId = lesson.youtubeId
                 when {
                     playerVisible && id != null && lesson.hasVideo && !videoFailed ->
                         VideoPlayer(id, onError = { videoFailed = true }, Modifier.fillMaxSize())
-                    playerVisible && ytId != null && !lesson.hasVideo && !videoFailed ->
-                        YoutubePlayer(ytId, onError = { videoFailed = true }, Modifier.fillMaxSize())
-                    (lesson.hasVideo || ytId != null) && !videoFailed -> {
+                    lesson.hasVideo && !videoFailed -> {
                         // La miniatura con botón grande; el video carga solo al tocar (ahorra datos)
                         LessonThumbnail(lesson, Modifier.fillMaxSize())
                         Surface(

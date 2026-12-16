@@ -255,8 +255,7 @@ class BackendRepository(
         backendId = id,
         hasRecipe = tieneReceta,
         hasVideo = video != null,
-        hasThumbnail = video?.tieneMiniatura == true,
-        youtubeId = youtubeId?.takeIf { it.isNotBlank() }
+        hasThumbnail = video?.tieneMiniatura == true
     )
 
     private fun PerfilDto.toUser(progreso: List<ProgresoDto>) = User(

@@ -198,11 +198,7 @@ fun AdminScreen(
                             Row(Modifier.padding(start = 12.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                                 Column(Modifier.weight(1f)) {
                                     Text(l.title, fontWeight = FontWeight.Bold, color = TextPrimary)
-                                    val video = when {
-                                        l.hasVideo -> "Con video ${l.durationFormatted}".trim()
-                                        l.youtubeId != null -> "Video de YouTube"
-                                        else -> "Sin video"
-                                    }
+                                    val video = if (l.hasVideo) "Con video ${l.durationFormatted}".trim() else "Sin video"
                                     Text(video + " · " + (if (l.hasRecipe) "con receta" else "sin receta"), fontSize = 12.sp, color = TextSecondary)
                                 }
                                 IconButton(onClick = { lessonToDelete = l }) {

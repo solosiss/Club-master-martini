@@ -38,6 +38,7 @@ import com.example.mastermartini.ui.viewmodel.PostresViewModelFactory
 import com.example.mastermartini.data.local.AppDatabase
 import com.example.mastermartini.data.remote.MealApi
 import com.example.mastermartini.data.repository.PostresRepository
+import com.example.mastermartini.data.translate.TraductorMlKit
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.mastermartini.ui.screens.ProductCatalogScreen
 import com.example.mastermartini.ui.screens.ProfileScreen
@@ -78,7 +79,7 @@ class MainActivity : ComponentActivity() {
 fun ClubMasterMartiniApp(backend: BackendRepository) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val postresRepo = remember(context) { PostresRepository(MealApi.create(), AppDatabase.obtener(context).postreDao()) }
+    val postresRepo = remember(context) { PostresRepository(MealApi.create(), AppDatabase.obtener(context).postreDao(), TraductorMlKit()) }
 
     var currentUser by remember { mutableStateOf<User?>(null) }
     var currentScreen by remember { mutableStateOf<AppScreen>(AppScreen.Splash) }

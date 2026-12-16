@@ -5,6 +5,11 @@ import com.example.mastermartini.data.local.aEntidad
 import com.example.mastermartini.data.local.aModelo
 import com.example.mastermartini.data.model.Postre
 import com.example.mastermartini.data.remote.MealApiService
+import com.example.mastermartini.data.translate.SinTraduccion
+import com.example.mastermartini.data.translate.Traductor
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -43,25 +48,39 @@ internal fun Map<String, String?>.aPostre(): Postre? {
 class PostresRepository(
     private val api: MealApiService,
     private val dao: PostreDao,
+    private val traductor: Traductor = SinTraduccion,
     private val reloj: () -> Long = { System.currentTimeMillis() }
 ) {
     companion object {
         const val CATEGORIA = "Dessert"
     }
 
+    /** La API entrega todo en inglés: se traduce aquí, para que la pantalla y lo guardado en el teléfono ya estén en español. */
+    private suspend fun Postre.enEspanol(): Postre = copy(
+        nombre = traductor.aEspanol(nombre),
+        categoria = categoria?.let { traductor.aEspanol(it) },
+        area = area?.let { traductor.aEspanol(it) },
+        instrucciones = instrucciones?.let { traductor.aEspanol(it) },
+        ingredientes = ingredientes.map { traductor.aEspanol(it) }
+    )
+
+    private suspend fun List<Postre>.enEspanol(): List<Postre> = coroutineScope { map { async { it.enEspanol() } }.awaitAll() }
+
     suspend fun cargarPostres(): Result<List<Postre>> = llamar {
-        api.porCategoria(CATEGORIA).meals.orEmpty().mapNotNull { it.aPostre() }
+        api.porCategoria(CATEGORIA).meals.orEmpty().mapNotNull { it.aPostre() }.enEspanol()
     }
 
     /** La búsqueda de la API mezcla categorías; aquí solo interesan los postres. */
     suspend fun buscar(texto: String): Result<List<Postre>> = llamar {
-        api.buscar(texto.trim()).meals.orEmpty()
+        // La persona busca en español; la API solo entiende inglés.
+        api.buscar(traductor.aIngles(texto.trim())).meals.orEmpty()
             .filter { it["strCategory"] == CATEGORIA }
             .mapNotNull { it.aPostre() }
+            .enEspanol()
     }
 
     suspend fun detalle(id: String): Result<Postre> = llamar {
-        api.detalle(id).meals?.firstOrNull()?.aPostre() ?: throw PostresException("No se encontró el postre.")
+        api.detalle(id).meals?.firstOrNull()?.aPostre()?.enEspanol() ?: throw PostresException("No se encontró el postre.")
     }
 
     fun favoritos(): Flow<List<Postre>> = dao.observarTodos().map { filas -> filas.map { it.aModelo() } }

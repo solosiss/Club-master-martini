@@ -42,8 +42,9 @@ class BackendRepositoryTest {
         server.shutdown()
     }
 
-    private fun leccionJson(id: Long, youtubeId: String? = null) =
-        """{"id":$id,"titulo":"Lección $id","descripcion":"D","categoria":"Recetas","chef":"Chef","youtubeId":${youtubeId?.let { "\"$it\"" } ?: "null"},"dificultad":"Básico","recomendadoPara":["GELATERIA"],"insumos":[],"tieneReceta":false,"receta":null}"""
+    // El servidor aún devuelve "youtubeId" (siempre vacío para lecciones nuevas): la app debe ignorarlo sin fallar.
+    private fun leccionJson(id: Long) =
+        """{"id":$id,"titulo":"Lección $id","descripcion":"D","categoria":"Recetas","chef":"Chef","youtubeId":null,"dificultad":"Básico","recomendadoPara":["GELATERIA"],"insumos":[],"tieneReceta":false,"receta":null}"""
 
     private val pedido = LeccionRequest("Pancake", "Receta", "Recetas", "Chef", "Básico", listOf("GELATERIA"), emptyList())
 
@@ -66,15 +67,15 @@ class BackendRepositoryTest {
     }
 
     @Test
-    fun crearLeccion_sinReceta_enviaElIdDeYoutubeYHaceUnaSolaLlamada() {
-        server.enqueue(MockResponse().setResponseCode(201).setBody(leccionJson(5, "Dz20QKTeK5I")))
+    fun crearLeccion_sinReceta_haceUnaSolaLlamadaYNoEnviaYoutube() {
+        server.enqueue(MockResponse().setResponseCode(201).setBody(leccionJson(5)))
 
-        val r = runBlocking { repo.createLesson(pedido.copy(youtubeId = "Dz20QKTeK5I"), null) }
+        val r = runBlocking { repo.createLesson(pedido, null) }
 
         assertEquals(5L, r.getOrNull())
         assertEquals(1, server.requestCount)
         val cuerpo = server.takeRequest().body.readUtf8()
-        assertTrue(cuerpo, cuerpo.contains("\"youtubeId\":\"Dz20QKTeK5I\""))
+        assertFalse(cuerpo, cuerpo.contains("youtube", ignoreCase = true))
     }
 
     @Test
@@ -120,15 +121,14 @@ class BackendRepositoryTest {
     }
 
     @Test
-    fun cargarLecciones_siFallaLaListaDeVideos_lasLeccionesSeVenSinVideoPeroConYoutube() {
+    fun cargarLecciones_siFallaLaListaDeVideos_lasLeccionesSeVenSinVideo() {
         server.enqueue(MockResponse().setResponseCode(500))
-        server.enqueue(MockResponse().setResponseCode(200).setBody("[" + leccionJson(1, "Dz20QKTeK5I") + "]"))
+        server.enqueue(MockResponse().setResponseCode(200).setBody("[" + leccionJson(1) + "]"))
 
         val lecciones = runBlocking { repo.loadLessons() }.getOrThrow()
 
         assertEquals(1, lecciones.size)
         assertFalse(lecciones[0].hasVideo)
-        assertEquals("Dz20QKTeK5I", lecciones[0].youtubeId)
     }
 
     @Test

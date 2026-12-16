@@ -12,7 +12,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
-import com.example.mastermartini.util.youtubeThumbnailUrl
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
@@ -32,11 +31,6 @@ fun LessonThumbnail(lesson: Lesson, modifier: Modifier = Modifier) {
                 .apply { VideoAccess.headers().forEach { (k, v) -> addHeader(k, v) } }
                 .build()
             AsyncImage(model = request, contentDescription = lesson.title, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-        } else {
-            val yt = lesson.youtubeId
-            if (yt != null) {
-                AsyncImage(model = youtubeThumbnailUrl(yt), contentDescription = lesson.title, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-            }
         }
     }
 }

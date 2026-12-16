@@ -30,21 +30,18 @@ object FormValidators {
         else -> null
     }
 
-    /** Una lección necesita sus datos, un tipo de negocio y un video: enlace de YouTube o archivo del teléfono. */
+    /** Una lección necesita sus datos, un tipo de negocio y el video elegido del teléfono. */
     fun lesson(
         title: String,
         description: String,
         category: String,
         chef: String,
         hasTargetBusiness: Boolean,
-        youtubeInput: String,
         hasVideoFile: Boolean
     ): String? = when {
         listOf(title, description, category, chef).any { it.isBlank() } -> "Completa título, descripción, categoría y chef."
         !hasTargetBusiness -> "Elige para qué tipo de negocio es."
-        youtubeInput.isNotBlank() && extractYoutubeId(youtubeInput) == null ->
-            "El enlace de YouTube no es válido. Pega el enlace completo del video."
-        youtubeInput.isBlank() && !hasVideoFile -> "Agrega un enlace de YouTube o elige un video del teléfono."
+        !hasVideoFile -> "Elige el video de la lección."
         else -> null
     }
 

@@ -1,7 +1,6 @@
 package com.example.mastermartini.ui.screens
 
 import com.example.mastermartini.util.FormValidators
-import com.example.mastermartini.util.extractYoutubeId
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -94,7 +93,6 @@ fun NuevaLeccionScreen(
     var ingredientes by remember { mutableStateOf("") }
     var pasos by remember { mutableStateOf("") }
     var video by remember { mutableStateOf<Uri?>(null) }
-    var youtube by remember { mutableStateOf("") }
     var estado by remember { mutableStateOf<Publicacion>(Publicacion.Libre) }
     var error by remember { mutableStateOf<String?>(null) }
 
@@ -112,18 +110,18 @@ fun NuevaLeccionScreen(
 
     fun publicar() {
         val uri = video
-        error = FormValidators.lesson(titulo, descripcion, categoria, chef, paraQuien.isNotEmpty(), youtube, uri != null)
-        if (error != null) return
+        error = FormValidators.lesson(titulo, descripcion, categoria, chef, paraQuien.isNotEmpty(), uri != null)
+        if (error != null || uri == null) return
         scope.launch {
             estado = Publicacion.Subiendo("Creando lección…", null)
             val lineas = { t: String -> t.lines().map { it.trim() }.filter { it.isNotEmpty() } }
             val receta = if (ingredientes.isBlank() && pasos.isBlank()) null else RecetaDto(lineas(ingredientes), lineas(pasos))
             val req = LeccionRequest(
                 titulo.trim(), descripcion.trim(), categoria.trim(), chef.trim(), dificultad,
-                paraQuien.map { it.name }, insumos.toList(), youtubeId = extractYoutubeId(youtube)
+                paraQuien.map { it.name }, insumos.toList()
             )
             backend.createLesson(req, receta)
-                .onSuccess { id -> if (uri != null) subir(id, uri) else onPublished() }
+                .onSuccess { id -> subir(id, uri) }
                 .onFailure { error = it.message; estado = Publicacion.Libre }
         }
     }
@@ -177,15 +175,8 @@ fun NuevaLeccionScreen(
             OutlinedTextField(ingredientes, { ingredientes = it }, label = { Text("Ingredientes (uno por línea)") }, enabled = !bloqueado, minLines = 3, modifier = Modifier.fillMaxWidth())
             OutlinedTextField(pasos, { pasos = it }, label = { Text("Preparación (un paso por línea)") }, enabled = !bloqueado, minLines = 4, modifier = Modifier.fillMaxWidth())
 
-            OutlinedTextField(
-                youtube, { youtube = it },
-                label = { Text("Enlace del video en YouTube") },
-                placeholder = { Text("https://www.youtube.com/watch?v=...") },
-                enabled = !bloqueado, singleLine = true, modifier = Modifier.fillMaxWidth()
-            )
-            Text("Pega el enlace del canal de Master Martini, o elige un video del teléfono. Con las dos cosas, se reproduce el del teléfono.", fontSize = 12.sp, color = TextSecondary)
             OutlinedButton(onClick = { picker.launch("video/*") }, enabled = !bloqueado, modifier = Modifier.fillMaxWidth().height(52.dp)) {
-                Text(if (video == null) "Elegir video del teléfono (opcional)" else "Video elegido (toca para cambiar)")
+                Text(if (video == null) "Elegir video del teléfono" else "Video elegido (toca para cambiar)")
             }
             Text("Solo MP4. Sin límite de duración; el servidor solo se detiene si se queda sin disco.", fontSize = 12.sp, color = TextSecondary)
 
